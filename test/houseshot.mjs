@@ -1,0 +1,15 @@
+import { createRequire } from 'module';
+const { chromium } = createRequire(process.env.GROOT + '/')('playwright');
+const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1300, height: 1000 } });
+p.on('pageerror', (e) => console.log('ERR', e.message)); p.on('console', (m) => m.type() === 'error' && console.log('CONSOLE', m.text()));
+await p.goto('http://localhost:8765/');
+await p.evaluate(() => localStorage.setItem('rrauto:v1', JSON.stringify({ house: 'small_house', fence: 'mesh_fence', items: { safe_m: 1, rack_s: 1, royal_e: 1 }, slots: { furn: ['collection_table'], cont: [null, null, null, null, null, null, 'safe_s'], rack: [], struct: [] } })));
+await p.reload(); await p.waitForTimeout(600);
+const card = await p.$('#plot'); await card.scrollIntoViewIfNeeded();
+const sec = await p.evaluateHandle(() => document.getElementById('plot').closest('section'));
+await sec.screenshot({ path: process.argv[2] + '/h1.png' });
+await p.click('#housePlan [data-slot="cont"][data-n="1"]'); await p.waitForTimeout(300);
+await p.screenshot({ path: process.argv[2] + '/h2.png' });
+await p.click('dialog.picker [data-pick="cage_m"]'); await p.waitForTimeout(200);
+console.log(await p.evaluate(() => [document.getElementById('sumAssets').textContent, document.getElementById('years').textContent, localStorage.getItem('rrauto:v1').match(/"slots":[^}]*}/)[0]]));
+await b.close();

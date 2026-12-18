@@ -3,6 +3,7 @@
 // Argent, recherches, buissons et cargaisons : 100 %. Biens achetés : 40 % du prix d'achat.
 // Plafond : 40 ans par État (+10 ans si la dette de Lenny est payée), 1 200 ans par personnage.
 import { NODES, BASE } from './data.js';
+import { slotItems } from './houseview.js';
 
 export const YEAR_COST = 500000, STATE_CAP = 40, LENNY_YEARS = 10, LIFETIME_CAP = 1200, ASSET_RATE = 0.4;
 export const BASE_BY_ID = new Map(BASE.map((b) => [b.id, b]));
@@ -25,6 +26,7 @@ export function compute(st) {
   if (st.house) add(st.house);
   if (st.fence) add(st.fence);
   for (const [id, q] of Object.entries(st.items)) add(id, q);
+  if (st.slots) for (const id of slotItems(st)) add(id);
   assets += st.extraAssets || 0;
 
   const counted = money + research + goods + Math.floor(assets * ASSET_RATE);

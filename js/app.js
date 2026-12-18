@@ -3,6 +3,7 @@ import { compute, BASE_BY_ID, HOUSES, FENCES } from './calc.js';
 import { analyze } from './detect.js';
 import { initOcr } from './ocr.js';
 import { mountTree, updateTree } from './treeview.js';
+import { renderHouse, initPicker, openPicker, emptySlots, slotCat, placeDetected } from './houseview.js';
 
 const $ = (id) => document.getElementById(id);
 const KEY = 'rrauto:v1';
@@ -14,13 +15,18 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 // ---------- état ----------
 function blank() {
   return { containers: [], houseCash: null, bank: 0, launderStock: 0, extraMoney: 0, extraGoods: 0, house: null, fence: null,
-    items: {}, extraAssets: 0, authority: null, lenny: false, research: new Set() };
+    items: {}, slots: emptySlots(), extraAssets: 0, authority: null, lenny: false, research: new Set() };
 }
 let st = load();
 function load() {
   try {
     const o = JSON.parse(localStorage.getItem(KEY));
-    if (o) return { ...blank(), ...o, research: new Set(o.research || []) };
+    if (o) {
+      const s = { ...blank(), ...o, research: new Set(o.research || []), slots: { ...emptySlots(), ...(o.slots || {}) } };
+      // anciennes versions : meubles et structures rangés dans la liste des biens → emplacements
+      for (const [id, q] of Object.entries(s.items)) if (slotCat(id)) { for (let k = 0; k < q; k++) { s.slots[slotCat(id)].push(null); placeDetected(s, id); } delete s.items[id]; for (const c of Object.values(s.slots)) while (c.length && !c[c.length - 1]) c.pop(); }
+      return s;
+    }
   } catch { /* état vide */ }
   return blank();
 }
@@ -47,8 +53,7 @@ function render() {
   $('containersNote').hidden = st.houseCash == null || !st.containers.length;
   $('containers').classList.toggle('dim', st.houseCash != null);
   $('lenny').checked = st.lenny;
-  $('house').value = st.house || '';
-  $('fence').value = st.fence || '';
+  renderHouse(st);
 
   $('containers').tBodies[0].innerHTML = st.containers.length
     ? st.containers.map((c, i) => `<tr><td>${esc(c.title)}</td><td class="num">${money(c.amount)}</td><td><button class="x" data-del="${i}" title="Retirer">✕</button></td></tr>`).join('')
@@ -66,11 +71,9 @@ function render() {
 
 function fillSelects() {
   const opt = (b) => `<option value="${b.id}">${esc(b.fr)} (${money(b.p)})</option>`;
-  $('house').innerHTML = '<option value="">Aucune</option>' + HOUSES.map(opt).join('');
-  $('fence').innerHTML = '<option value="">Aucune</option>' + FENCES.map(opt).join('');
-  const groups = { furn: 'Meubles', car: 'Véhicules et améliorations', upg: 'Améliorations', def: 'Sécurité', home: 'Bâtiments et terrains' };
+  const groups = { car: 'Véhicules et améliorations', upg: 'Améliorations de meubles', def: 'Sécurité', home: 'Titres de terrain' };
   $('addItem').innerHTML = Object.entries(groups).map(([g, label]) =>
-    `<optgroup label="${label}">${BASE.filter((b) => b.g === g && b.s !== 'house' && b.s !== 'fence' && b.p).map(opt).join('')}</optgroup>`).join('');
+    `<optgroup label="${label}">${BASE.filter((b) => b.g === g && b.s !== 'house' && b.s !== 'fence' && !slotCat(b.id) && b.p).map(opt).join('')}</optgroup>`).join('');
 }
 
 function toggleResearch(i) {
@@ -90,12 +93,16 @@ function bindUi() {
   $('houseCash').addEventListener('input', () => { const v = $('houseCash').value.trim(); st.houseCash = v === '' ? null : parseInput(v); render(); });
   $('authority').addEventListener('input', () => { const v = $('authority').value.trim(); st.authority = v === '' ? null : parseInput(v); render(); });
   $('lenny').addEventListener('change', () => { st.lenny = $('lenny').checked; render(); });
-  $('house').addEventListener('change', () => { st.house = $('house').value || null; render(); });
-  $('fence').addEventListener('change', () => { st.fence = $('fence').value || null; render(); });
   $('addBtn').addEventListener('click', () => { const id = $('addItem').value; st.items[id] = (st.items[id] || 0) + 1; render(); });
   document.addEventListener('click', (e) => {
     const del = e.target.closest('[data-del]');
     if (del) { st.containers.splice(+del.dataset.del, 1); render(); return; }
+    const sl = e.target.closest('.plan [data-slot]');
+    if (sl) {
+      const k = sl.dataset.slot, n = +sl.dataset.n;
+      openPicker(k, n, k === 'house' || k === 'fence' ? st[k] : st.slots[k][n]);
+      return;
+    }
     const q = e.target.closest('[data-q]');
     if (q) { const id = q.dataset.q; st.items[id] = (st.items[id] || 0) + +q.dataset.d; if (st.items[id] <= 0) delete st.items[id]; render(); return; }
   });
@@ -211,7 +218,9 @@ function apply(f) {
       return added + removed > 0;
     }
     case 'item': {
-      if (!confirmed('i', f.id) || st.items[f.id]) return false;
+      if (!confirmed('i', f.id)) return false;
+      if (slotCat(f.id)) { if (!placeDetected(st, f.id)) return false; log(name(f.id) + ' posé dans le plan'); return true; }
+      if (st.items[f.id]) return false;
       st.items[f.id] = 1; log(name(f.id) + ' ajouté (ajuste la quantité si tu en as plusieurs)'); return true;
     }
   }
@@ -221,6 +230,11 @@ function apply(f) {
 // ---------- démarrage ----------
 fillSelects();
 mountTree($('tree'), toggleResearch);
+initPicker((kind, n, id) => {
+  if (kind === 'house' || kind === 'fence') st[kind] = id;
+  else { st.slots[kind][n] = id; for (let i = st.slots[kind].length - 1; i >= 0 && !st.slots[kind][i]; i--) st.slots[kind].length = i; }
+  render();
+});
 bindUi();
 render();
 if (!navigator.mediaDevices?.getDisplayMedia) {
