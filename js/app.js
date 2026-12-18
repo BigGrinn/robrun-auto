@@ -1,9 +1,9 @@
-import { NODES, BASE, BRANCHES } from './data.js?v=20261218221525';
-import { compute, BASE_BY_ID } from './calc.js?v=20261218221525';
-import { analyze } from './detect.js?v=20261218221525';
-import { initOcr } from './ocr.js?v=20261218221525';
-import { mountTree, updateTree } from './treeview.js?v=20261218221525';
-import { renderHouse, initPicker, openPicker, emptySlots, slotCat, placeDetected, icon, fixSlots } from './houseview.js?v=20261218221525';
+import { NODES, BASE, BRANCHES } from './data.js?v=20261218232613';
+import { compute, BASE_BY_ID } from './calc.js?v=20261218232613';
+import { analyze } from './detect.js?v=20261218232613';
+import { initOcr } from './ocr.js?v=20261218232613';
+import { mountTree, updateTree } from './treeview.js?v=20261218232613';
+import { renderHouse, initPicker, openPicker, emptySlots, slotCat, placeDetected, icon, changeUpgrade, fixSlots } from './houseview.js?v=20261218232613';
 
 const $ = (id) => document.getElementById(id);
 const KEY = 'rrauto:v1';
@@ -100,6 +100,8 @@ function bindUi() {
       openPicker(k, n, k === 'house' || k === 'fence' ? st[k] : st.slots[k][n]);
       return;
     }
+    const u = e.target.closest('[data-upg]');
+    if (u) { changeUpgrade(st, +u.dataset.room, u.dataset.upg, +u.dataset.d); render(); return; }
     const q = e.target.closest('[data-q]');
     if (q) { const id = q.dataset.q; st.items[id] = (st.items[id] || 0) + +q.dataset.d; if (st.items[id] <= 0) delete st.items[id]; render(); return; }
   });

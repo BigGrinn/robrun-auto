@@ -1,8 +1,8 @@
 // Parcelle de terrain, plan de la maison, systèmes de sécurité et salle de culture,
 // présentés comme dans le jeu : des emplacements à cliquer, remplis avec l'icône de l'objet
 // sur la couleur de son niveau.
-import { BASE, NODES } from './data.js?v=20261218221525';
-import { BASE_BY_ID, HOUSES, FENCES, ASSET_RATE } from './calc.js?v=20261218221525';
+import { BASE, NODES } from './data.js?v=20261218232613';
+import { BASE_BY_ID, HOUSES, FENCES, ASSET_RATE } from './calc.js?v=20261218232613';
 
 const ROMAN = ['0', 'I', 'II', 'III'];
 const money = (n) => (Math.round(n || 0)).toLocaleString('fr-FR').replace(/\u202f|\u00a0/g, ' ') + ' $';
@@ -152,6 +152,26 @@ const section = (st, kind, label, room) => {
   return n ? `<p class="pl-sub">${label || SLOT_CATS[kind].label}</p>
     <div class="sl-grid${COMPACT.has(kind) ? ' compact' : ''}">${Array.from({ length: n }, (_, i) => slot(kind, start + i, st.slots[kind][start + i])).join('')}</div>` : '';
 };
+// améliorations de la salle de culture : un compteur par type plutôt qu'un emplacement par objet
+const UPGRADES = BASE.filter((b) => SLOT_CATS.gupg.accepts(b));
+const upgCount = (st, room, id) => st.slots.gupg.slice(room * PER_ROOM.gupg, (room + 1) * PER_ROOM.gupg).filter((x) => x === id).length;
+const upgCounters = (st, room) => `<p class="pl-sub">Améliorations</p><div class="upg-list">${UPGRADES.map((b) => {
+  const q = upgCount(st, room, b.id);
+  return `<div class="upg${q ? '' : ' none'}"><span class="sl t${b.t} mini">${icon(b.id)}</span>
+    <span class="upg-name">${esc(b.fr)} <small>${money(b.p)} · compté ${money(b.p * ASSET_RATE)}</small></span>
+    <span class="qty"><button type="button" data-upg="${b.id}" data-room="${room}" data-d="-1"${q ? '' : ' disabled'}>−</button><b>${q}</b><button type="button" data-upg="${b.id}" data-room="${room}" data-d="1">+</button></span></div>`;
+}).join('')}</div>`;
+export function changeUpgrade(st, room, id, d) {
+  const per = PER_ROOM.gupg, start = room * per, arr = st.slots.gupg;
+  const counts = Object.fromEntries(UPGRADES.map((b) => [b.id, upgCount(st, room, b.id)]));
+  const total = Object.values(counts).reduce((a, b) => a + b, 0);
+  if (d > 0 && total >= per) return;
+  counts[id] = Math.max(0, counts[id] + d);
+  const block = UPGRADES.flatMap((b) => Array(counts[b.id]).fill(b.id));
+  while (arr.length < start + per) arr.push(null);
+  arr.splice(start, per, ...block, ...Array(per - block.length).fill(null));
+  while (arr.length && arr[arr.length - 1] == null) arr.pop();
+}
 const panel = (title, body, note) => `<div class="plan"><h3 class="pl-title">${title}</h3>${body}${note ? `<p class="pl-empty">${note}</p>` : ''}</div>`;
 
 export function renderHouse(st) {
@@ -173,8 +193,8 @@ export function renderHouse(st) {
   const rooms = growRooms(st);
   for (let r = 0; r < rooms; r++) {
     out.push(panel('Salle de culture' + (rooms > 1 ? ' ' + (r + 1) : ''),
-      section(st, 'gtable', null, r) + section(st, 'gupg', null, r) + section(st, 'gbush', 'Buissons <small>(comptés à 100 %)</small>', r),
-      `${PER_ROOM.gtable} tables de culture au plus. Pour les améliorations et les buissons, un nouvel emplacement apparaît à chaque objet ajouté.`));
+      section(st, 'gtable', null, r) + upgCounters(st, r) + section(st, 'gbush', 'Buissons <small>(comptés à 100 %)</small>', r),
+      `${PER_ROOM.gtable} tables de culture au plus. Améliorations : choisis le nombre avec − et +. Buissons : un nouvel emplacement apparaît à chaque buisson ajouté.`));
   }
   document.getElementById('plans').innerHTML = out.join('');
 }

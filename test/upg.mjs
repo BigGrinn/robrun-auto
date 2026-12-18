@@ -1,0 +1,13 @@
+import { createRequire } from 'module';
+const { chromium } = createRequire(process.env.GROOT + '/')('playwright');
+const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1400, height: 1000 } });
+p.on('pageerror', (e) => console.log('ERR', e.message));
+await p.goto('http://localhost:8765/');
+await p.evaluate(() => localStorage.setItem('rrauto:v1', JSON.stringify({ house: 'trailer', slots: { struct: ['grow_room', 'grow_room'] } })));
+await p.reload(); await p.waitForTimeout(500);
+const click = async (id, room, d, n = 1) => { for (let i = 0; i < n; i++) await p.click(`[data-upg="${id}"][data-room="${room}"][data-d="${d}"]`); };
+await click('fan', 0, 1, 3); await click('uv_lamp', 0, 1, 1); await click('water_pump', 1, 1, 2); await click('fan', 0, -1, 1);
+console.log(await p.evaluate(() => JSON.stringify(JSON.parse(localStorage.getItem('rrauto:v1')).slots.gupg)));
+console.log('prix', await p.textContent('#sumAssets'));
+const el = await p.$$('.plan'); await el[el.length - 2].screenshot({ path: process.argv[2] + '/upg.png' });
+await b.close();
