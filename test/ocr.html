@@ -1,0 +1,6 @@
+<!doctype html><meta charset="utf-8"><body><script src="../vendor/tesseract/tesseract.min.js"></script><script type="module">
+import * as O from '../js/ocr.js'; import { ZONES } from '../js/vision.js';
+window.O = O; window.ZONES = ZONES;
+window.loadEl = (src) => new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = src; });
+window.ready = true;
+</script>

@@ -1,0 +1,196 @@
+// Analyse d'image : fonctions pures sur des ImageData ({width, height, data}).
+// Repère de référence : capture 1440x1080. L'interface du jeu est mise à
+// l'échelle selon la hauteur de l'écran et collée au bord droit.
+
+export const REF_W = 1440, REF_H = 1080;
+
+// Zones de l'interface, en pixels de référence [x0, y0, x1, y1].
+export const ZONES = {
+  panelTitle:  [362, 218, 640, 250],   // titre du panneau de gauche (coffre, maison, voiture…)
+  panelAmount: [590, 220, 748, 247],   // montant en haut à droite du panneau (coffres)
+  launderTitle:[418, 214, 660, 244],   // « BUREAU DE BLANCHIMENT »
+  launderCash: [500, 505, 670, 540],   // espèces stockées (onglet Stockage) / en cours (onglet Blanchiment)
+  bank:        [640, 643, 727, 669],   // compte bancaire
+  authTitle:   [20, 28, 200, 90],      // « AUTORITÉ »
+  authValue:   [1310, 38, 1394, 64],   // peine totale « 234 # »
+  bagHeader:   [775, 218, 900, 250],   // « SAC » (présent quand un inventaire est ouvert)
+};
+
+// Emplacements 3 colonnes du panneau de gauche.
+const SLOT_COLS = [[371, 490], [495, 614], [619, 738]];
+// Lignes : sections « Structures de base » / « Structures supplémentaires » etc.
+export const SLOT_ROWS = { first: [278, 398], second: [437, 556], third: [596, 715] };
+
+export function toPx(W, H, [x0, y0, x1, y1]) {
+  const s = H / REF_H;
+  return {
+    x: Math.round(W - (REF_W - x0) * s),
+    y: Math.round(y0 * s),
+    w: Math.max(1, Math.round((x1 - x0) * s)),
+    h: Math.max(1, Math.round((y1 - y0) * s)),
+  };
+}
+
+export function slotBox(col, row) {
+  const [x0, x1] = SLOT_COLS[col];
+  const [y0, y1] = SLOT_ROWS[row];
+  return [x0, y0, x1, y1];
+}
+
+// Niveau d'un emplacement d'après la couleur du fond.
+// -1 = vide, 0 = gris (niveau 0), 1 = vert, 2 = violet, 3 = jaune.
+export function slotTier(img, refBox) {
+  const { x, y, w, h } = toPx(img.width, img.height, refBox);
+  const d = img.data, W = img.width;
+  let rr = 0, gg = 0, bb = 0, n = 0, sat = 0, m = 0;
+  const step = Math.max(1, Math.round(w / 60));
+  for (let j = 0; j < h; j += step) {
+    for (let i = 0; i < w; i += step) {
+      const fx = i / w, fy = j / h;
+      const k = ((y + j) * W + (x + i)) * 4;
+      const r = d[k], g = d[k + 1], b = d[k + 2];
+      if (fx > 0.03 && fx < 0.97 && fy > 0.03 && fy < 0.97 && (fx < 0.12 || fx > 0.88 || fy < 0.12 || fy > 0.88)) {
+        rr += r; gg += g; bb += b; n++;
+      } else if (fx > 0.25 && fx < 0.75 && fy > 0.25 && fy < 0.75) {
+        sat += Math.max(r, g, b) - Math.min(r, g, b); m++;
+      }
+    }
+  }
+  if (!n) return -1;
+  const r = rr / n, g = gg / n, b = bb / n;
+  const s = m ? sat / m : 0;
+  if (r - b > 20 && g - b > 15) return 3;
+  if (r - g > 12 && b - g > 12) return 2;
+  if (g - Math.max(r, b) > 8) return 1;
+  return s > 15 ? 0 : -1;
+}
+
+// ---------- Arbre des livraisons de Lenny ----------
+
+const LAYOUT_PITCH_X = 64;   // écart horizontal entre deux livraisons (unités carte)
+const LAYOUT_NODE = 52;      // côté d'une case (unités carte)
+
+// Classe de pixel : 1 = case recherchée (gris clair), 2 = case sombre, 0 = autre.
+function pixClass(r, g, b) {
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+  if (mx - mn > 14) return 0;
+  if (mx >= 138 && mx <= 172) return 1;
+  if (mx >= 36 && mx <= 50) return 2;
+  return 0;
+}
+
+// L'écran de l'arbre est un grand fond gris neutre.
+export function looksLikeTree(img) {
+  const d = img.data, W = img.width, H = img.height;
+  let grey = 0, tot = 0;
+  for (let y = 0; y < H; y += 8) for (let x = 0; x < W; x += 8) {
+    const k = (y * W + x) * 4, r = d[k], g = d[k + 1], b = d[k + 2];
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+    if (mx - mn <= 6 && mx >= 50 && mx <= 90) grey++;
+    tot++;
+  }
+  return grey / tot > 0.55;
+}
+
+// Trouve les cases carrées (claires ou sombres) dans l'image.
+export function detectNodes(img) {
+  const W = img.width, H = img.height, d = img.data;
+  const cls = new Uint8Array(W * H);
+  for (let i = 0, k = 0; i < W * H; i++, k += 4) cls[i] = pixClass(d[k], d[k + 1], d[k + 2]);
+  // Érosion 1 px : supprime les traits fins éventuels entre les cases.
+  const er = erode(cls, W, H);
+  const seen = new Uint8Array(W * H);
+  const out = [];
+  const stack = [];
+  for (let i = 0; i < W * H; i++) {
+    const c = er[i];
+    if (!c || seen[i]) continue;
+    let x0 = W, y0 = H, x1 = 0, y1 = 0, n = 0;
+    stack.push(i); seen[i] = 1;
+    while (stack.length) {
+      const p = stack.pop(), px = p % W, py = (p / W) | 0;
+      n++;
+      if (px < x0) x0 = px; if (px > x1) x1 = px; if (py < y0) y0 = py; if (py > y1) y1 = py;
+      if (px > 0 && er[p - 1] === c && !seen[p - 1]) { seen[p - 1] = 1; stack.push(p - 1); }
+      if (px < W - 1 && er[p + 1] === c && !seen[p + 1]) { seen[p + 1] = 1; stack.push(p + 1); }
+      if (py > 0 && er[p - W] === c && !seen[p - W]) { seen[p - W] = 1; stack.push(p - W); }
+      if (py < H - 1 && er[p + W] === c && !seen[p + W]) { seen[p + W] = 1; stack.push(p + W); }
+    }
+    const bw = x1 - x0 + 3, bh = y1 - y0 + 3; // +érosion
+    if (bw < 14 || bh < 14 || bw > 140 || bh > 140) continue;
+    if (Math.abs(bw - bh) > 0.18 * Math.max(bw, bh)) continue;
+    // une case = un cadre plein sur les bords (l'icône occupe le centre)
+    if (n < 0.25 * (x1 - x0 + 1) * (y1 - y0 + 1)) continue;
+    out.push({ cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, size: (bw + bh) / 2, done: c === 1 });
+  }
+  return out;
+}
+
+function erode(src, W, H) {
+  const dst = new Uint8Array(W * H);
+  for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
+    const i = y * W + x, c = src[i];
+    if (c && src[i - 1] === c && src[i + 1] === c && src[i - W] === c && src[i + W] === c) dst[i] = c;
+  }
+  return dst;
+}
+
+// Fait correspondre les cases détectées aux livraisons connues (positions de la carte).
+// Retourne { matches: [{node, done}], scale, inliers } ou null.
+export function fitTree(dets, NODES) {
+  if (dets.length < 6) return null;
+  const sizes = dets.map((d) => d.size).sort((a, b) => a - b);
+  const s0 = sizes[sizes.length >> 1] / LAYOUT_NODE;
+  let best = null;
+  for (let f = 0.8; f <= 1.25; f += 0.025) {
+    const sc = s0 * f;
+    const tol = 0.22 * LAYOUT_PITCH_X * sc;
+    const bin = Math.max(2, tol / 2);
+    const votes = new Map();
+    for (const d of dets) for (const n of NODES) {
+      const ox = Math.round((d.cx - n.x * sc) / bin), oy = Math.round((d.cy - n.y * sc) / bin);
+      const key = ox * 100003 + oy;
+      votes.set(key, (votes.get(key) || 0) + 1);
+    }
+    // meilleurs décalages candidats
+    const cands = [...votes.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6);
+    for (const [key] of cands) {
+      let oy = ((key % 100003) + 100003) % 100003; if (oy > 50000) oy -= 100003;
+      const ox = Math.round((key - oy) / 100003);
+      const r = scoreFit(dets, NODES, sc, ox * bin, oy * bin, tol);
+      if (!best || r.inliers > best.inliers || (r.inliers === best.inliers && r.err < best.err)) best = { ...r, scale: sc };
+    }
+  }
+  if (!best || best.inliers < 6 || best.inliers < 0.6 * dets.length) return null;
+  return best;
+}
+
+function scoreFit(dets, NODES, sc, ox, oy, tol) {
+  // affinage : recalcule le décalage moyen sur les correspondances
+  for (let it = 0; it < 2; it++) {
+    let sx = 0, sy = 0, k = 0;
+    for (const d of dets) {
+      const m = nearest(d, NODES, sc, ox, oy, tol);
+      if (m) { sx += d.cx - m.x * sc; sy += d.cy - m.y * sc; k++; }
+    }
+    if (k) { ox = sx / k; oy = sy / k; }
+  }
+  const matches = [];
+  const used = new Set();
+  let err = 0;
+  for (const d of dets) {
+    const m = nearest(d, NODES, sc, ox, oy, tol);
+    if (m && !used.has(m.i)) { used.add(m.i); matches.push({ node: m.i, done: d.done }); err += m.dist; }
+  }
+  return { matches, inliers: matches.length, err, ox, oy };
+}
+
+function nearest(d, NODES, sc, ox, oy, tol) {
+  let best = null, bd = tol;
+  for (const n of NODES) {
+    const dx = d.cx - (n.x * sc + ox), dy = d.cy - (n.y * sc + oy);
+    const dist = Math.hypot(dx, dy);
+    if (dist < bd) { bd = dist; best = n; }
+  }
+  return best ? { ...best, dist: bd } : null;
+}

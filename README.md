@@ -1,1 +1,27 @@
-# robrun-auto
+# ROB RUN : calculateur de peine automatique
+
+Site statique (HTML/JS, aucun serveur). Le joueur partage la fenêtre du jeu ; le site lit l'écran dans le navigateur et remplit le calculateur.
+
+## Lu automatiquement
+- Argent des coffres (montant en haut du panneau), espèces du bureau de blanchiment, compte bancaire
+- Peine actuelle (écran Autorité)
+- Maison (titre du plan, ou couleur sur « Parcelle de terrain ») et clôture
+- Meubles et véhicules (titre du panneau)
+
+## À la main pour l'instant
+Recherches de Lenny, améliorations de voiture, fusibles et sécurité, dette de Lenny.
+
+## Lancer en local
+```
+python3 -m http.server 8765
+```
+puis ouvrir http://localhost:8765 (le partage d'écran demande http://localhost ou https).
+
+## Tests
+Captures dans `test/caps/` (non versionnées), puis :
+```
+GROOT=$(npm root -g) node test/detect.mjs   # reconnaissance écran par écran
+GROOT=$(npm root -g) node test/e2e.mjs      # faux partage d'écran de bout en bout
+```
+
+OCR : Tesseract.js (Apache-2.0), fichiers dans `vendor/tesseract/`.

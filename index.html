@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ROB RUN : calculateur de peine automatique</title>
+<meta name="description" content="Partage ta fenêtre ROB RUN : l'argent, la maison, les véhicules et la peine se remplissent tout seuls. Tout est analysé dans ton navigateur.">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="top">
+  <div class="wrap top-in">
+    <div class="brand"><strong>ROB RUN</strong> <span>Calculateur de peine automatique</span></div>
+    <button id="reset" class="btn ghost" type="button">Tout effacer</button>
+  </div>
+</header>
+
+<section class="verdict" aria-live="polite">
+  <div class="wrap verdict-in">
+    <div class="big"><output id="years">0</output><span>ans</span></div>
+    <dl class="stats">
+      <div><dt>Valeur comptée</dt><dd id="counted">0 $</dd></div>
+      <div><dt>Avant l'année suivante</dt><dd id="toNext">0 $</dd></div>
+      <div><dt>Avant le plafond de 40 ans</dt><dd id="toCap">0 $</dd></div>
+      <div><dt>Total du personnage après la descente</dt><dd id="total">—</dd></div>
+    </dl>
+  </div>
+</section>
+
+<main class="wrap">
+  <section class="card live">
+    <div class="live-head">
+      <div>
+        <h2>Lecture automatique</h2>
+        <p class="muted">Clique sur « Partager ma fenêtre » et choisis la fenêtre ROB RUN. Ensuite, ouvre tes coffres, ton bureau de blanchiment, le plan de ta maison, ta parcelle, tes voitures et l'écran Autorité : tout se remplit tout seul.</p>
+      </div>
+      <button id="share" class="btn primary" type="button">Partager ma fenêtre</button>
+    </div>
+    <div class="live-body">
+      <video id="video" muted playsinline hidden></video>
+      <div class="status">
+        <p><span id="dot" class="dot"></span> <span id="status">Pas de partage en cours.</span></p>
+        <p class="muted small">Écran reconnu : <strong id="screen">—</strong></p>
+        <ol id="log" class="log"></ol>
+      </div>
+    </div>
+    <p class="muted small">Tout est analysé sur ton PC : aucune image ni vidéo n'est envoyée.</p>
+  </section>
+
+  <div class="grid">
+    <section class="card">
+      <h2>Argent <small>compté à 100 %</small></h2>
+      <table class="rows" id="containers"><tbody></tbody></table>
+      <label class="field"><span>Compte bancaire</span><input id="bank" type="text" inputmode="numeric"></label>
+      <label class="field"><span>Bureau de blanchiment (espèces stockées)</span><input id="launderStock" type="text" inputmode="numeric"></label>
+      <label class="field"><span>Autre argent</span><input id="extraMoney" type="text" inputmode="numeric"></label>
+      <label class="field"><span>Buissons et cargaisons</span><input id="extraGoods" type="text" inputmode="numeric"></label>
+      <p class="sum">Total : <strong id="sumMoney">0 $</strong></p>
+    </section>
+
+    <section class="card">
+      <h2>Biens <small>comptés à 40 % du prix d'achat</small></h2>
+      <label class="field"><span>Maison</span><select id="house"></select></label>
+      <label class="field"><span>Clôture</span><select id="fence"></select></label>
+      <div id="items"></div>
+      <details class="more">
+        <summary>Ajouter un bien à la main</summary>
+        <div class="add-row"><select id="addItem"></select><button id="addBtn" class="btn" type="button">Ajouter</button></div>
+      </details>
+      <label class="field"><span>Autres biens (prix d'achat)</span><input id="extraAssets" type="text" inputmode="numeric"></label>
+      <p class="sum">Prix d'achat : <strong id="sumAssets">0 $</strong> → compté : <strong id="sumAssetsCounted">0 $</strong></p>
+    </section>
+
+    <section class="card">
+      <h2>Personnage</h2>
+      <label class="field"><span>Peine actuelle (écran Autorité)</span><input id="authority" type="text" inputmode="numeric" placeholder="ex. 234"></label>
+      <label class="check"><input id="lenny" type="checkbox"> Dette de Lenny payée (1 000 000 $ en argent propre) : +10 ans</label>
+    </section>
+  </div>
+
+  <section class="card">
+    <h2>Recherches de Lenny <small>comptées à 100 %</small> <span class="sum-inline">Total : <strong id="sumResearch">0 $</strong></span></h2>
+    <p class="muted small">Pour l'instant, coche à la main les livraisons que tu as recherchées (en gris clair dans le jeu). Cliquer une livraison coche aussi celles d'avant ; la décocher retire aussi celles d'après. La lecture automatique de l'arbre arrive bientôt.</p>
+    <div id="tree" class="tree"></div>
+  </section>
+
+  <section class="card rules">
+    <h2>Comment la peine est calculée</h2>
+    <ul>
+      <li>Tous les 7 jours, les fédéraux saisissent ce que tu possèdes dans l'État. Chaque tranche complète de 500 000 $ comptés donne 1 an.</li>
+      <li>L'argent, les recherches, les buissons et les cargaisons comptent à 100 %.</li>
+      <li>Les biens achetés (maison, clôture, terrain, véhicules, meubles, améliorations) comptent à 40 % de leur <strong>prix d'achat</strong>. Le prix affiché en jeu au survol est déjà ces 40 %.</li>
+      <li>Au plus 40 ans par État. Payer la dette de Lenny ajoute 10 ans. Au plus 1 200 ans par personnage.</li>
+      <li>Ce que ton personnage porte sur lui (sac, équipement) n'est pas compté.</li>
+    </ul>
+    <p class="muted small">Prix : relevés communautaires (robruncalc.com, robrun-wiki.com) et infobulles du jeu, novembre 2026. Les prix du marché noir peuvent changer. Outil de fan non officiel.</p>
+  </section>
+</main>
+
+<script src="vendor/tesseract/tesseract.min.js"></script>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

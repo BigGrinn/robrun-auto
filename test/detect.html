@@ -1,0 +1,5 @@
+<!doctype html><meta charset="utf-8"><body><script src="../vendor/tesseract/tesseract.min.js"></script><script type="module">
+import { analyze } from '../js/detect.js';
+window.run = async (src) => { const im = new Image(); im.src = src; await im.decode(); const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight; const x = c.getContext('2d', {willReadFrequently:true}); x.drawImage(im, 0, 0); return analyze(c, x.getImageData(0, 0, c.width, c.height)); };
+window.DEBUG_OCR = true; window.ready = true;
+</script>
