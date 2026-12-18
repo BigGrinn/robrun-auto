@@ -53,12 +53,14 @@ export const FENCE_SLOTS = {
   concrete_fence: { ffuse: 9, fmod: 3, fwire: 1, guess: true },
 };
 // listes libres : toujours un emplacement vide de plus, jusqu'à ce maximum
-const OPEN_MAX = { struct: 6, gtable: 12, gupg: 36, gbush: 60 };
+const OPEN_MAX = { struct: 6, gupg: 36, gbush: 60 };
+const TABLES_PER_ROOM = 6; // 6 tables de culture au plus par salle de culture
 const FENCE_KINDS = new Set(['ffuse', 'fmod', 'fwire']);
 const GROW_KINDS = new Set(['gtable', 'gupg', 'gbush']);
 const COMPACT = new Set(['hfuse', 'ffuse', 'hmod', 'fmod']);
 const DEFAULT_KIND = { fuse: 'hfuse', alarm: 'hmod' };
-const hasGrowRoom = (st) => st.slots.struct.includes('grow_room');
+const growRooms = (st) => st.slots.struct.slice(0, OPEN_MAX.struct).filter((id) => id === 'grow_room').length;
+const hasGrowRoom = (st) => growRooms(st) > 0;
 
 export function slotCat(id) {
   const b = BASE_BY_ID.get(id);
@@ -71,6 +73,7 @@ export const emptySlots = () => Object.fromEntries(Object.keys(SLOT_CATS).map((k
 
 // nombre d'emplacements affichés ; maxCap = nombre qui compte dans le calcul
 export function capacity(st, kind, maxCap = false) {
+  if (kind === 'gtable') return TABLES_PER_ROOM * growRooms(st);
   if (kind in OPEN_MAX) {
     if (GROW_KINDS.has(kind) && !hasGrowRoom(st)) return 0;
     return maxCap ? OPEN_MAX[kind] : Math.min(OPEN_MAX[kind], st.slots[kind].filter(Boolean).length + 1);
@@ -141,7 +144,7 @@ export function renderHouse(st) {
   }
   if (hasGrowRoom(st)) {
     out.push(panel('Salle de culture', section(st, 'gtable') + section(st, 'gupg') + section(st, 'gbush', 'Buissons <small>(comptés à 100 %)</small>'),
-      'Un nouvel emplacement apparaît à chaque objet ajouté.'));
+      `${TABLES_PER_ROOM} tables de culture par salle. Pour les améliorations et les buissons, un nouvel emplacement apparaît à chaque objet ajouté.`));
   }
   document.getElementById('plans').innerHTML = out.join('');
 }
