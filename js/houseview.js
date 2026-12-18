@@ -94,7 +94,11 @@ export function placeDetected(st, id) {
   return false;
 }
 
+// icônes des biens : assets/base.webp (robruncalc.com), dans l'ordre de BASE ; le fil barbelé vient de l'arbre
+const BASE_SPRITE = new Map(BASE.slice(0, 129).map((b, i) => [b.id, i]));
 function icon(id) {
+  const k = BASE_SPRITE.get(id);
+  if (k != null) return `<i class="sl-ic base" style="--c:${k % 16};--r:${Math.floor(k / 16)}"></i>`;
   const n = ICON_NODE[id];
   if (n == null) {
     const b = BASE_BY_ID.get(id);

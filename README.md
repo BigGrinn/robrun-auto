@@ -25,3 +25,8 @@ GROOT=$(npm root -g) node test/e2e.mjs      # faux partage d'écran de bout en b
 ```
 
 OCR : Tesseract.js (Apache-2.0), fichiers dans `vendor/tesseract/`.
+
+## Crédits
+
+- Icônes des livraisons et des biens (`assets/icons.webp`, `assets/base.webp`) : [robruncalc.com](https://robruncalc.com/fr/). Les icônes du fil barbelé et les polaroïds (`assets/cards/`) sont découpés dans des captures du jeu.
+- Images du jeu : ROB RUN © Kefir. Outil de fan non officiel.

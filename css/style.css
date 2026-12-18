@@ -157,3 +157,5 @@ dialog.picker::backdrop { background: rgba(0,0,0,.6); }
 .sl-grid.compact .sl.empty .sl-box::after { font-size: 16px; }
 .sl-grid.compact .sl-lbl { bottom: 3px; font-size: 9px; }
 .sl-grid.compact .sl-name { font-size: 9px; }
+.sl-ic.base { background-image: url(../assets/base.webp); }
+.sl-ic { background-color: transparent; }
