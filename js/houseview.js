@@ -1,8 +1,8 @@
 // Parcelle de terrain, plan de la maison, systèmes de sécurité et salle de culture,
 // présentés comme dans le jeu : des emplacements à cliquer, remplis avec l'icône de l'objet
 // sur la couleur de son niveau.
-import { BASE, NODES } from './data.js?v=20261218233757';
-import { BASE_BY_ID, HOUSES, FENCES, ASSET_RATE } from './calc.js?v=20261218233757';
+import { BASE, NODES } from './data.js?v=20261218233834';
+import { BASE_BY_ID, HOUSES, FENCES, ASSET_RATE } from './calc.js?v=20261218233834';
 
 const ROMAN = ['0', 'I', 'II', 'III'];
 const money = (n) => (Math.round(n || 0)).toLocaleString('fr-FR').replace(/\u202f|\u00a0/g, ' ') + ' $';
@@ -254,11 +254,11 @@ const OTHER_GROUPS = [
 ];
 export function openPicker(kind, n, current) {
   const groups = kind === 'other' ? OTHER_GROUPS.map(([label, f]) => [label, BASE.filter((b) => b.p && !slotCat(b.id) && b.s !== 'house' && b.s !== 'fence' && f(b))])
-    : [['', kind === 'house' ? HOUSES : kind === 'fence' ? FENCES : BASE.filter((b) => !b.leak && slotType(curSt, kind, n).accepts(b))]];
+    : [['', kind === 'house' ? BASE.filter((b) => b.s === 'house') : kind === 'fence' ? FENCES : BASE.filter((b) => !b.leak && slotType(curSt, kind, n).accepts(b))]];
   const title = kind === 'house' ? 'Maison' : kind === 'fence' ? 'Clôture' : kind === 'other' ? 'Ajouter un bien' : kind === 'furn' ? 'Mobilier : ' + slotType(curSt, kind, n).empty.toLowerCase() : SLOT_CATS[kind].label;
   dlg.dataset.kind = kind; dlg.dataset.n = n;
   dlg.innerHTML = `<div class="pk-head"><h3>${title}</h3><button type="button" class="pk-close" aria-label="Fermer">✕</button></div>
-    ${groups.map(([label, list]) => `${label ? `<p class="pk-group">${label}</p>` : ''}<div class="pk-grid">${list.map((b) => `<button type="button" class="pk-opt${b.id === current ? ' cur' : ''}" data-pick="${b.id}">
+    ${groups.map(([label, list]) => `${label ? `<p class="pk-group">${label}</p>` : ''}<div class="pk-grid">${list.map((b) => `<button type="button" class="pk-opt${b.id === current ? ' cur' : ''}${b.leak ? ' soon' : ''}"${b.leak ? ' disabled title="Pas encore dans le jeu"' : ` data-pick="${b.id}"`}>${b.leak ? '<span class="pk-soon">SOON</span>' : ''}
         <span class="sl t${b.t}">${icon(b.id)}<b class="sl-rn">${ROMAN[b.t]}</b></span>
         <span class="pk-txt"><strong>${esc(b.fr)}${b.s === 'bush' ? ' ' + ROMAN[b.t] : ''}</strong>
           <small>${b.s === 'bush' ? 'Valeur' : 'Prix d\'achat'} ${b.p ? money(b.p) : 'inconnu'}</small>

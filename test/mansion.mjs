@@ -8,4 +8,7 @@ await p.reload(); await p.waitForTimeout(500);
 console.log('maison chargée :', await p.evaluate(() => JSON.parse(localStorage.getItem('rrauto:v1')).house), '| prix', await p.textContent('#sumAssets'));
 await p.click('[data-slot="house"][data-n="0"]');
 console.log('choix :', await p.$$eval('.picker [data-pick]', (e) => e.map((x) => x.dataset.pick).filter(Boolean).join(',')));
+await p.click('.pk-opt.soon', { force: true }).catch(() => {});
+console.log('après clic sur le manoir :', await p.evaluate(() => JSON.parse(localStorage.getItem('rrauto:v1')).house), await p.$$eval('.pk-opt', (e) => e.length));
+await (await p.$('.picker')).screenshot({ path: '/tmp/claude-0/s/804756647568/soon.png' });
 await b.close();
