@@ -1,8 +1,8 @@
 // Reconnaît l'écran affiché dans le jeu et en extrait les informations utiles.
-import { ZONES, slotBox, slotTier, looksLikeTree, findNodes, fitTree } from './vision.js?v=20261218234104';
-import { read, parseNumber, norm } from './ocr.js?v=20261218234104';
-import { BASE, NODES } from './data.js?v=20261218234104';
-import { HOUSES, houseByTier, fenceByTier } from './calc.js?v=20261218234104';
+import { ZONES, slotBox, slotTier, looksLikeTree, findNodes, fitTree } from './vision.js?v=20261218234557';
+import { read, parseNumber, norm } from './ocr.js?v=20261218234557';
+import { BASE, NODES } from './data.js?v=20261218234557';
+import { HOUSES, houseByTier, fenceByTier } from './calc.js?v=20261218234557';
 
 // Meubles et véhicules identifiables par le titre de leur panneau.
 const TITLED = BASE.filter((b) => b.g === 'furn' || b.s === 'cars').map((b) => ({ id: b.id, key: norm(b.fr) }));

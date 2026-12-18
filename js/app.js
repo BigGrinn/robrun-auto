@@ -1,10 +1,10 @@
-import { NODES, BASE, BRANCHES } from './data.js?v=20261218234104';
-import { compute, BASE_BY_ID, HOUSES } from './calc.js?v=20261218234104';
+import { NODES, BASE, BRANCHES } from './data.js?v=20261218234557';
+import { compute, BASE_BY_ID, HOUSES } from './calc.js?v=20261218234557';
 const HOUSE_OK = new Set(HOUSES.map((h) => h.id));
-import { analyze } from './detect.js?v=20261218234104';
-import { initOcr } from './ocr.js?v=20261218234104';
-import { mountTree, updateTree } from './treeview.js?v=20261218234104';
-import { renderHouse, initPicker, openPicker, emptySlots, slotCat, placeDetected, icon, fixSlots, migrateGrow, toggleTable, toggleUpgrade } from './houseview.js?v=20261218234104';
+import { analyze } from './detect.js?v=20261218234557';
+import { initOcr } from './ocr.js?v=20261218234557';
+import { mountTree, updateTree } from './treeview.js?v=20261218234557';
+import { renderHouse, initPicker, openPicker, emptySlots, slotCat, placeDetected, icon, fixSlots, migrateGrow, toggleTable, toggleUpgrade, toggleCar, setTune, tuneType } from './houseview.js?v=20261218234557';
 
 const $ = (id) => document.getElementById(id);
 const KEY = 'rrauto:v1';
@@ -30,6 +30,7 @@ function load() {
       s.slots.cont = s.slots.cont.map((id) => { if (id && /^cage_/.test(id)) { s.slots.rack.push(id); return null; } return id; });
       if (s.house && !HOUSE_OK.has(s.house)) s.house = null; // le manoir n'est pas en jeu
       if (!s.slots.car[0]) { const car = Object.keys(s.items).find((id) => BASE_BY_ID.get(id)?.s === 'cars'); if (car) { s.slots.car[0] = car; if (--s.items[car] <= 0) delete s.items[car]; } }
+      if (s.slots.car[0]) for (const id of Object.keys(s.items)) { const k = tuneType(id); if (k >= 0 && !s.slots.ctune[k]) { while (s.slots.ctune.length <= k) s.slots.ctune.push(null); s.slots.ctune[k] = id; if (--s.items[id] <= 0) delete s.items[id]; } }
       migrateGrow(s);
       return s;
     }
@@ -106,6 +107,9 @@ function bindUi() {
     }
     const g = e.target.closest('[data-gt]');
     if (g) { toggleTable(+g.dataset.gt); render(); return; }
+    if (e.target.closest('[data-ct]')) { toggleCar(); render(); return; }
+    const ct = e.target.closest('[data-ctune]');
+    if (ct) { const [k, id] = ct.dataset.ctune.split(':'); setTune(st, +k, id); render(); return; }
     const u = e.target.closest('[data-gup]');
     if (u) { const [t, k] = u.dataset.gup.split(':').map(Number); toggleUpgrade(st, t, k); render(); return; }
     const q = e.target.closest('[data-q]');
@@ -238,7 +242,7 @@ mountTree($('tree'), toggleResearch);
 initPicker((kind, n, id) => {
   if (kind === 'other') { if (id) st.items[id] = (st.items[id] || 0) + 1; }
   else if (kind === 'house' || kind === 'fence') st[kind] = id;
-  else { if (kind === 'gtable') toggleTable(n, !!id); st.slots[kind][n] = id; for (let i = st.slots[kind].length - 1; i >= 0 && !st.slots[kind][i]; i--) st.slots[kind].length = i; }
+  else { if (kind === 'gtable') toggleTable(n, !!id); if (kind === 'car') toggleCar(!!id); st.slots[kind][n] = id; for (let i = st.slots[kind].length - 1; i >= 0 && !st.slots[kind][i]; i--) st.slots[kind].length = i; }
   render();
 });
 bindUi();

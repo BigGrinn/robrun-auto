@@ -1,8 +1,8 @@
 // Parcelle de terrain, plan de la maison, systèmes de sécurité et salle de culture,
 // présentés comme dans le jeu : des emplacements à cliquer, remplis avec l'icône de l'objet
 // sur la couleur de son niveau.
-import { BASE, NODES } from './data.js?v=20261218234104';
-import { BASE_BY_ID, HOUSES, FENCES, ASSET_RATE } from './calc.js?v=20261218234104';
+import { BASE, NODES } from './data.js?v=20261218234557';
+import { BASE_BY_ID, HOUSES, FENCES, ASSET_RATE } from './calc.js?v=20261218234557';
 
 const ROMAN = ['0', 'I', 'II', 'III'];
 const money = (n) => (Math.round(n || 0)).toLocaleString('fr-FR').replace(/\u202f|\u00a0/g, ' ') + ' $';
@@ -41,6 +41,7 @@ export const SLOT_CATS = {
   gbush: { label: 'Buissons', empty: 'Buisson', accepts: (b) => b.s === 'bush' },
   // place de la voiture personnelle ; les autres voitures (garages) restent dans « Autres biens »
   car: { label: 'Véhicule', empty: 'Voiture', accepts: (b) => b.s === 'cars', manual: true },
+  ctune: { label: 'Améliorations de la voiture', empty: 'Amélioration', accepts: (b) => b.s === 'tune', manual: true },
 };
 // Emplacements par maison et par clôture (relevés en jeu ; « guess » = à confirmer)
 export const HOUSE_SLOTS = {
@@ -92,6 +93,7 @@ export const emptySlots = () => Object.fromEntries(Object.keys(SLOT_CATS).map((k
 
 // nombre d'emplacements affichés ; maxCap = nombre qui compte dans le calcul
 export function capacity(st, kind, maxCap = false) {
+  if (kind === 'ctune') return TUNE_TYPES.length;
   if (kind === 'struct') return STRUCT_SLOTS;
   if (kind in PER_ROOM) return PER_ROOM[kind] * growRooms(st);
   if (FENCE_KINDS.has(kind)) return st.fence ? FENCE_SLOTS[st.fence]?.[kind] ?? 0 : 0;
@@ -102,7 +104,7 @@ export function capacity(st, kind, maxCap = false) {
 export function slotItems(st) {
   const out = [];
   for (const kind of Object.keys(SLOT_CATS)) (st.slots[kind] || []).slice(0, capacity(st, kind, true)).forEach((id, i) => {
-    if (id && (tableOf(kind, i) == null || tableHas(st, tableOf(kind, i)))) out.push(id);
+    if (id && (tableOf(kind, i) == null || tableHas(st, tableOf(kind, i))) && (kind !== 'ctune' || st.slots.car[0])) out.push(id);
   });
   return out;
 }
@@ -207,6 +209,35 @@ function growTable(st, t, num) {
       <button type="button" class="gt-sum"${id ? ` data-gt="${t}"` : ' disabled'}>${sum}</button>
       ${id ? `<button type="button" class="gt-tog" data-gt="${t}" aria-label="Ouvrir ou fermer">${open ? '▴' : '▾'}</button>` : ''}</div>${body}</div>`;
 }
+// améliorations de voiture, groupées par type (calculateur moteur I à III, kit turbo II et III…)
+const tuneKey = (b) => b.id.replace(/_\d$/, '');
+export const TUNE_TYPES = [...new Set(BASE.filter((b) => b.s === 'tune').map(tuneKey))]
+  .map((k) => BASE.filter((b) => b.s === 'tune' && tuneKey(b) === k).sort((a, b) => a.t - b.t));
+export const tuneType = (id) => TUNE_TYPES.findIndex((list) => list.some((b) => b.id === id));
+let carOpen = false;
+export function toggleCar(open) { carOpen = open ?? !carOpen; }
+export function setTune(st, k, id) {
+  const arr = st.slots.ctune;
+  while (arr.length <= k) arr.push(null);
+  arr[k] = arr[k] === id ? null : id || null;
+  while (arr.length && !arr[arr.length - 1]) arr.pop();
+}
+function carBlock(st) {
+  const id = st.slots.car[0], open = id && carOpen;
+  const on = TUNE_TYPES.map((_, k) => st.slots.ctune[k]).filter(Boolean).map((x) => BASE_BY_ID.get(x));
+  const sum = id ? `<b>${esc(BASE_BY_ID.get(id).fr)}</b><small>${on.length ? on.length + ' amélioration' + (on.length > 1 ? 's' : '') + ' · ' + money(on.reduce((a, b) => a + b.p, 0)) : 'Aucune amélioration'}</small>`
+    : '<b>Voiture</b><small>Place libre : clique sur la case pour garer ta voiture</small>';
+  const body = open ? `<div class="gt-body"><p class="pl-sub">Améliorations <small>(une de chaque type)</small></p><div class="ct-list">${TUNE_TYPES.map((list, k) => {
+    const cur = st.slots.ctune[k];
+    const name = list[0].fr.replace(/\s+(amélioré|haute performance|renforcée?|spacieux)$/i, '');
+    return `<div class="ct-row"><span class="ct-name">${esc((list.length > 1 ? name : list[0].fr).replace(/ \(voiture\)$/, ''))}</span><span class="ct-tiers">${list.map((b) =>
+      `<button type="button" class="ct-t t${b.t}${cur === b.id ? ' on' : ''}" data-ctune="${k}:${b.id}" title="${esc(b.fr)} · ${money(b.p)} (compté ${money(b.p * ASSET_RATE)})">${ROMAN[b.t]}</button>`).join('')}</span>
+      <small class="ct-price">${cur ? money(BASE_BY_ID.get(cur).p) : '—'}</small></div>`;
+  }).join('')}</div></div>` : '';
+  return `<p class="pl-sub">Véhicule</p><div class="gt-list"><div class="gt${open ? ' open' : ''}${id ? '' : ' free'}"><div class="gt-head">${slot('car', 0, id)}
+    <button type="button" class="gt-sum"${id ? ' data-ct="1"' : ' disabled'}>${sum}</button>
+    ${id ? `<button type="button" class="gt-tog" data-ct="1" aria-label="Ouvrir ou fermer">${open ? '▴' : '▾'}</button>` : ''}</div>${body}</div></div>`;
+}
 const growTables = (st, room) => `<p class="pl-sub">Tables de culture</p><div class="gt-list">${Array.from({ length: PER_ROOM.gtable }, (_, k) => growTable(st, room * PER_ROOM.gtable + k, k + 1)).join('')}</div>`;
 const panel = (title, body, note) => `<div class="plan"><h3 class="pl-title">${title}</h3>${body}${note ? `<p class="pl-empty">${note}</p>` : ''}</div>`;
 
@@ -219,7 +250,7 @@ export function renderHouse(st) {
     <div class="sl-grid">${slot('house', 0, st.house)}${slot('fence', 0, st.fence)}</div>${section(st, 'struct')}`));
   if (house) {
     const g = '';
-    out.push(panel(`Plan de la maison [${esc(house.fr)}]`, section(st, 'furn') + section(st, 'cont') + section(st, 'rack') + section(st, 'car'), g));
+    out.push(panel(`Plan de la maison [${esc(house.fr)}]`, section(st, 'furn') + section(st, 'cont') + section(st, 'rack') + carBlock(st), g));
     out.push(panel(`Système de sécurité [${esc(house.fr)}]`, section(st, 'hfuse') + section(st, 'hmod'), g));
   } else out.push(panel('Plan de la maison', '', 'Choisis d\'abord ta maison dans la parcelle.'));
   if (fence) {
