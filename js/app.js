@@ -1,10 +1,10 @@
-import { NODES, BASE, BRANCHES } from './data.js?v=20261218235251';
-import { compute, BASE_BY_ID, HOUSES } from './calc.js?v=20261218235251';
+import { NODES, BASE, BRANCHES } from './data.js?v=20261218235810';
+import { compute, BASE_BY_ID, HOUSES } from './calc.js?v=20261218235810';
 const HOUSE_OK = new Set(HOUSES.map((h) => h.id));
-import { analyze } from './detect.js?v=20261218235251';
-import { initOcr } from './ocr.js?v=20261218235251';
-import { mountTree, updateTree } from './treeview.js?v=20261218235251';
-import { renderHouse, initPicker, openPicker, emptySlots, slotCat, placeDetected, icon, fixSlots, migrateGrow, toggleTable, toggleUpgrade, setTune, tuneType } from './houseview.js?v=20261218235251';
+import { analyze } from './detect.js?v=20261218235810';
+import { initOcr } from './ocr.js?v=20261218235810';
+import { mountTree, updateTree } from './treeview.js?v=20261218235810';
+import { renderHouse, initPicker, openPicker, emptySlots, slotCat, placeDetected, icon, fixSlots, migrateGrow, toggleTable, toggleUpgrade, setTune, tuneType, TUNE_MULTI, CAR_SLOTS } from './houseview.js?v=20261218235810';
 
 const $ = (id) => document.getElementById(id);
 const KEY = 'rrauto:v1';
@@ -29,8 +29,9 @@ function load() {
       // les armoires grillagées vont dans les rayonnages (pas dans les conteneurs)
       s.slots.cont = s.slots.cont.map((id) => { if (id && /^cage_/.test(id)) { s.slots.rack.push(id); return null; } return id; });
       if (s.house && !HOUSE_OK.has(s.house)) s.house = null; // le manoir n'est pas en jeu
-      if (!s.slots.car[0]) { const car = Object.keys(s.items).find((id) => BASE_BY_ID.get(id)?.s === 'cars'); if (car) { s.slots.car[0] = car; if (--s.items[car] <= 0) delete s.items[car]; } }
+      if (!s.slots.car[0]) { const car = Object.keys(s.items).find((id) => id in CAR_SLOTS); if (car) { s.slots.car[0] = car; if (--s.items[car] <= 0) delete s.items[car]; } }
       if (s.slots.car[0]) for (const id of Object.keys(s.items)) { const k = tuneType(id); if (k >= 0 && !s.slots.ctune[k]) { while (s.slots.ctune.length <= k) s.slots.ctune.push(null); s.slots.ctune[k] = id; if (--s.items[id] <= 0) delete s.items[id]; } }
+      for (const k of TUNE_MULTI) { const id = s.slots.ctune[k]; if (id) { s.slots[/^trunk_/.test(id) ? 'crow' : 'ccargo'].push(id); s.slots.ctune[k] = null; } }
       migrateGrow(s);
       return s;
     }
@@ -226,7 +227,7 @@ function apply(f) {
     case 'item': {
       if (!confirmed('i', f.id)) return false;
       if (slotCat(f.id)) { if (!placeDetected(st, f.id)) return false; log(name(f.id) + ' posé dans le plan'); return true; }
-      if (BASE_BY_ID.get(f.id)?.s === 'cars' && st.house && !st.slots.car[0] && !st.items[f.id]) { st.slots.car[0] = f.id; log(name(f.id) + ' garé dans la maison'); return true; }
+      if (f.id in CAR_SLOTS && st.house && !st.slots.car[0] && !st.items[f.id]) { st.slots.car[0] = f.id; log(name(f.id) + ' garé dans la maison'); return true; }
       if (st.items[f.id] || st.slots.car.includes(f.id)) return false;
       st.items[f.id] = 1; log(name(f.id) + ' ajouté (ajuste la quantité si tu en as plusieurs)'); return true;
     }

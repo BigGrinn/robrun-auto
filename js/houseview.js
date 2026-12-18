@@ -1,8 +1,8 @@
 // Parcelle de terrain, plan de la maison, systèmes de sécurité et salle de culture,
 // présentés comme dans le jeu : des emplacements à cliquer, remplis avec l'icône de l'objet
 // sur la couleur de son niveau.
-import { BASE, NODES } from './data.js?v=20261218235251';
-import { BASE_BY_ID, HOUSES, FENCES, ASSET_RATE } from './calc.js?v=20261218235251';
+import { BASE, NODES } from './data.js?v=20261218235810';
+import { BASE_BY_ID, HOUSES, FENCES, ASSET_RATE } from './calc.js?v=20261218235810';
 
 const ROMAN = ['0', 'I', 'II', 'III'];
 const money = (n) => (Math.round(n || 0)).toLocaleString('fr-FR').replace(/\u202f|\u00a0/g, ' ') + ' $';
@@ -42,8 +42,16 @@ export const SLOT_CATS = {
   sfuse: { label: 'Amélioration de la défense', empty: 'Fusible', accepts: (b) => b.s === 'fuse', manual: true },
   smod: { label: 'Modules spéciaux', empty: 'Alarme', accepts: (b) => b.s === 'alarm', manual: true },
   // place de la voiture personnelle ; les autres voitures (garages) restent dans « Autres biens »
-  car: { label: 'Véhicule', empty: 'Voiture', accepts: (b) => b.s === 'cars', manual: true },
+  car: { label: 'Véhicule', empty: 'Voiture', accepts: (b) => b.s === 'cars' && b.id in CAR_SLOTS, manual: true },
+  crow: { label: 'Sacs de coffre', empty: 'Sacs de coffre', accepts: (b) => /^trunk_/.test(b.id), manual: true },
+  ccargo: { label: 'Porte-bagages', empty: 'Porte-bagages', accepts: (b) => /^cargo_rack_/.test(b.id), manual: true },
   ctune: { label: 'Améliorations de la voiture', empty: 'Amélioration', accepts: (b) => b.s === 'tune', manual: true },
+};
+// coffre de chaque voiture (robrun.info) : places pour les sacs de coffre (rangées) et les porte-bagages (cargaison)
+export const CAR_SLOTS = {
+  longhorn_van: { crow: 2, ccargo: 3 }, fukurou_tensa: { crow: 1, ccargo: 1 }, royal_e: { crow: 1, ccargo: 1 },
+  longhorn_titan: { crow: 2, ccargo: 1 }, royal_j: { crow: 3, ccargo: 2 }, longhorn_wild: { crow: 1, ccargo: 1 },
+  buletti: { crow: 1, ccargo: 0 },
 };
 // Emplacements par maison et par clôture (relevés en jeu ; « guess » = à confirmer)
 export const HOUSE_SLOTS = {
@@ -102,6 +110,7 @@ export function capacity(st, kind, maxCap = false) {
   if (kind === 'sfuse') return STRUCT_SLOTS * SFUSE_BLOCK;
   if (kind === 'smod') return STRUCT_SLOTS * SMOD_BLOCK;
   if (kind === 'ctune') return TUNE_TYPES.length;
+  if (kind === 'crow' || kind === 'ccargo') return CAR_SLOTS[st.slots.car[0]]?.[kind] ?? 0;
   if (kind === 'struct') return STRUCT_SLOTS;
   if (kind in PER_ROOM) return PER_ROOM[kind] * growRooms(st);
   if (FENCE_KINDS.has(kind)) return st.fence ? FENCE_SLOTS[st.fence]?.[kind] ?? 0 : 0;
@@ -112,7 +121,7 @@ export function capacity(st, kind, maxCap = false) {
 export function slotItems(st) {
   const out = [];
   for (const kind of Object.keys(SLOT_CATS)) (st.slots[kind] || []).slice(0, capacity(st, kind, true)).forEach((id, i) => {
-    if (id && (tableOf(kind, i) == null || tableHas(st, tableOf(kind, i))) && (kind !== 'ctune' || st.slots.car[0]) && structSlotOk(st, kind, i)) out.push(id);
+    if (id && (tableOf(kind, i) == null || tableHas(st, tableOf(kind, i))) && (kind !== 'ctune' || (st.slots.car[0] && !TUNE_MULTI.has(i))) && structSlotOk(st, kind, i)) out.push(id);
   });
   return out;
 }
@@ -223,6 +232,8 @@ export const TUNE_TYPES = [...new Set(BASE.filter((b) => b.s === 'tune').map(tun
   .map((k) => BASE.filter((b) => b.s === 'tune' && tuneKey(b) === k).sort((a, b) => a.t - b.t));
 export const tuneType = (id) => TUNE_TYPES.findIndex((list) => list.some((b) => b.id === id));
 const tuneName = (list) => (list.length > 1 ? list[0].fr.replace(/\s+(amélioré|haute performance|renforcée?|spacieux)$/i, '') : list[0].fr).replace(/ \(voiture\)$/, '');
+// sacs de coffre et porte-bagages ont leurs propres places, selon la voiture
+export const TUNE_MULTI = new Set(TUNE_TYPES.map((l, k) => (/^(trunk|cargo_rack)_/.test(l[0].id) ? k : -1)).filter((k) => k >= 0));
 const TUNE_SLOT = TUNE_TYPES.map((list) => ({ empty: tuneName(list), accepts: (b) => list.includes(b) }));
 export function setTune(st, k, id) {
   const arr = st.slots.ctune;
@@ -254,7 +265,9 @@ export function renderHouse(st) {
     out.push(panel(`Plan de la maison [${esc(house.fr)}]`, section(st, 'furn') + section(st, 'cont') + section(st, 'rack'), g));
     const car = st.slots.car[0] ? BASE_BY_ID.get(st.slots.car[0]) : null;
     out.push(panel(`Véhicule${car ? ` [${esc(car.fr)}]` : ''}`, `<p class="pl-sub">Voiture</p><div class="sl-grid">${slot('car', 0, st.slots.car[0])}</div>`
-      + (car ? section(st, 'ctune', 'Améliorations <small>(une de chaque type)</small>') : ''),
+      + (car ? `<p class="pl-sub">Améliorations <small>(une de chaque type)</small></p><div class="sl-grid">${TUNE_TYPES.map((_, k) => TUNE_MULTI.has(k) ? '' : slot('ctune', k, st.slots.ctune[k])).join('')}</div>`
+        + section(st, 'crow', `Sacs de coffre <small>(${capacity(st, 'crow')} place${capacity(st, 'crow') > 1 ? 's' : ''})</small>`)
+        + (capacity(st, 'ccargo') ? section(st, 'ccargo', `Porte-bagages <small>(${capacity(st, 'ccargo')} place${capacity(st, 'ccargo') > 1 ? 's' : ''})</small>`) : '<p class="pl-sub">Porte-bagages <small>(pas de place sur cette voiture)</small></p>') : ''),
       car ? '' : 'Clique sur la place pour garer ta voiture, puis choisis ses améliorations.'));
     out.push(panel(`Système de sécurité [${esc(house.fr)}]`, section(st, 'hfuse') + section(st, 'hmod'), g));
   } else out.push(panel('Plan de la maison', '', 'Choisis d\'abord ta maison dans la parcelle.'));
