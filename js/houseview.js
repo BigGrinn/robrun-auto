@@ -1,8 +1,8 @@
 // Parcelle de terrain, plan de la maison, systèmes de sécurité et salle de culture,
 // présentés comme dans le jeu : des emplacements à cliquer, remplis avec l'icône de l'objet
 // sur la couleur de son niveau.
-import { BASE, NODES } from './data.js?v=20261218221132';
-import { BASE_BY_ID, HOUSES, FENCES, ASSET_RATE } from './calc.js?v=20261218221132';
+import { BASE, NODES } from './data.js?v=20261218221525';
+import { BASE_BY_ID, HOUSES, FENCES, ASSET_RATE } from './calc.js?v=20261218221525';
 
 const ROMAN = ['0', 'I', 'II', 'III'];
 const money = (n) => (Math.round(n || 0)).toLocaleString('fr-FR').replace(/\u202f|\u00a0/g, ' ') + ' $';
@@ -43,8 +43,8 @@ export const SLOT_CATS = {
 // Emplacements par maison et par clôture (relevés en jeu ; « guess » = à confirmer)
 export const HOUSE_SLOTS = {
   // mobilier : chaque emplacement n'accepte qu'un type de meuble (silhouette dans le jeu)
-  trailer: { furn: ['bench', 'bench'], cont: 2, rack: 1, hfuse: 9, hmod: 3 },
-  small_house: { furn: ['collection', 'bench', 'first_aid', 'bench'], cont: 7, rack: 2, hfuse: 27, hmod: 3 },
+  trailer: { furn: ['bench', 'collection'], cont: 2, rack: 1, hfuse: 9, hmod: 3 },
+  small_house: { furn: ['bench', 'bench', 'first_aid', 'collection'], cont: 7, rack: 2, hfuse: 27, hmod: 3 },
   mansion: { furn: 6, cont: 7, rack: 5, hfuse: 42, hmod: 3, guess: true },
 };
 export const FENCE_SLOTS = {
@@ -58,9 +58,9 @@ export const FENCE_SLOTS = {
 const PER_ROOM = { gtable: 6, gupg: 18, gbush: 30 };
 const STRUCT_SLOTS = 2; // structures supplémentaires sur la parcelle
 const FURN_TYPES = {
-  bench: { empty: 'Établi', accepts: (b) => b.id === 'cargo_workbench' || b.id === 'contraband_workbench' },
+  bench: { empty: 'Établi de cargaison', accepts: (b) => b.id === 'cargo_workbench' || b.id === 'contraband_workbench' },
   first_aid: { empty: 'Premiers secours', accepts: (b) => b.id === 'first_aid' },
-  collection: { empty: 'Collections', accepts: (b) => b.id === 'collection_table' },
+  collection: { empty: 'Table de collections', accepts: (b) => b.id === 'collection_table' },
 };
 // type d'un emplacement précis (le mobilier dépend de la maison et de la place)
 function slotType(st, kind, n) {
@@ -98,11 +98,11 @@ export function slotItems(st) {
   return out;
 }
 // place un objet détecté dans le premier emplacement libre (s'il n'y est pas déjà)
-export function placeDetected(st, id) {
+export function placeDetected(st, id, allowSame = false) {
   const kind = slotCat(id);
   if (!kind) return false;
   const arr = st.slots[kind], cap = capacity(st, kind, true) || arr.length + 1;
-  if (arr.slice(0, cap).includes(id)) return false;
+  if (!allowSame && arr.slice(0, cap).includes(id)) return false;
   const b = BASE_BY_ID.get(id);
   for (let i = 0; i < cap; i++) if (!arr[i] && slotType(st, kind, i).accepts(b)) { arr[i] = id; return true; }
   return false;
@@ -112,7 +112,7 @@ export function fixSlots(st) {
   const arr = st.slots.furn, cap = capacity(st, 'furn');
   const wrong = [];
   arr.forEach((id, i) => { if (id && (i >= cap || !slotType(st, 'furn', i).accepts(BASE_BY_ID.get(id)))) { wrong.push(id); arr[i] = null; } });
-  for (const id of wrong) placeDetected(st, id);
+  for (const id of wrong) placeDetected(st, id, true);
   while (arr.length && !arr[arr.length - 1]) arr.pop();
 }
 

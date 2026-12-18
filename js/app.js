@@ -1,9 +1,9 @@
-import { NODES, BASE, BRANCHES } from './data.js?v=20261218221132';
-import { compute, BASE_BY_ID } from './calc.js?v=20261218221132';
-import { analyze } from './detect.js?v=20261218221132';
-import { initOcr } from './ocr.js?v=20261218221132';
-import { mountTree, updateTree } from './treeview.js?v=20261218221132';
-import { renderHouse, initPicker, openPicker, emptySlots, slotCat, placeDetected, icon, fixSlots } from './houseview.js?v=20261218221132';
+import { NODES, BASE, BRANCHES } from './data.js?v=20261218221525';
+import { compute, BASE_BY_ID } from './calc.js?v=20261218221525';
+import { analyze } from './detect.js?v=20261218221525';
+import { initOcr } from './ocr.js?v=20261218221525';
+import { mountTree, updateTree } from './treeview.js?v=20261218221525';
+import { renderHouse, initPicker, openPicker, emptySlots, slotCat, placeDetected, icon, fixSlots } from './houseview.js?v=20261218221525';
 
 const $ = (id) => document.getElementById(id);
 const KEY = 'rrauto:v1';
@@ -24,7 +24,7 @@ function load() {
     if (o) {
       const s = { ...blank(), ...o, research: new Set(o.research || []), slots: { ...emptySlots(), ...(o.slots || {}) } };
       // anciennes versions : meubles et structures rangés dans la liste des biens → emplacements
-      for (const [id, q] of Object.entries(s.items)) if (slotCat(id)) { for (let k = 0; k < q; k++) { s.slots[slotCat(id)].push(null); placeDetected(s, id); } delete s.items[id]; for (const c of Object.values(s.slots)) while (c.length && !c[c.length - 1]) c.pop(); }
+      for (const [id, q] of Object.entries(s.items)) if (slotCat(id)) { for (let k = 0; k < q; k++) { s.slots[slotCat(id)].push(null); placeDetected(s, id, true); } delete s.items[id]; for (const c of Object.values(s.slots)) while (c.length && !c[c.length - 1]) c.pop(); }
       // les armoires grillagées vont dans les rayonnages (pas dans les conteneurs)
       s.slots.cont = s.slots.cont.map((id) => { if (id && /^cage_/.test(id)) { s.slots.rack.push(id); return null; } return id; });
       return s;
