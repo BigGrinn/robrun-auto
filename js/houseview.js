@@ -1,8 +1,8 @@
 // Parcelle de terrain, plan de la maison, systèmes de sécurité et salle de culture,
 // présentés comme dans le jeu : des emplacements à cliquer, remplis avec l'icône de l'objet
 // sur la couleur de son niveau.
-import { BASE, NODES } from './data.js?v=20261218233834';
-import { BASE_BY_ID, HOUSES, FENCES, ASSET_RATE } from './calc.js?v=20261218233834';
+import { BASE, NODES } from './data.js?v=20261218234104';
+import { BASE_BY_ID, HOUSES, FENCES, ASSET_RATE } from './calc.js?v=20261218234104';
 
 const ROMAN = ['0', 'I', 'II', 'III'];
 const money = (n) => (Math.round(n || 0)).toLocaleString('fr-FR').replace(/\u202f|\u00a0/g, ' ') + ' $';
@@ -39,12 +39,14 @@ export const SLOT_CATS = {
   gtable: { label: 'Tables de culture', empty: 'Table', accepts: (b) => b.id === 'grow_table' },
   gupg: { label: 'Améliorations', empty: 'Amélioration', accepts: (b) => b.s === 'grow' },
   gbush: { label: 'Buissons', empty: 'Buisson', accepts: (b) => b.s === 'bush' },
+  // place de la voiture personnelle ; les autres voitures (garages) restent dans « Autres biens »
+  car: { label: 'Véhicule', empty: 'Voiture', accepts: (b) => b.s === 'cars', manual: true },
 };
 // Emplacements par maison et par clôture (relevés en jeu ; « guess » = à confirmer)
 export const HOUSE_SLOTS = {
   // mobilier : chaque emplacement n'accepte qu'un type de meuble (silhouette dans le jeu)
-  trailer: { furn: ['bench', 'collection'], cont: 2, rack: 1, hfuse: 9, hmod: 3 },
-  small_house: { furn: ['bench', 'bench', 'first_aid', 'collection'], cont: 7, rack: 2, hfuse: 27, hmod: 3 },
+  trailer: { furn: ['bench', 'collection'], cont: 2, rack: 1, car: 1, hfuse: 9, hmod: 3 },
+  small_house: { furn: ['bench', 'bench', 'first_aid', 'collection'], cont: 7, rack: 2, car: 1, hfuse: 27, hmod: 3 },
 };
 export const FENCE_SLOTS = {
   farm_fence: { ffuse: 1, fmod: 3, fwire: 1, guess: true },
@@ -83,7 +85,7 @@ export function slotCat(id) {
   const b = BASE_BY_ID.get(id);
   if (!b) return null;
   if (DEFAULT_KIND[b.s]) return DEFAULT_KIND[b.s];
-  for (const [k, c] of Object.entries(SLOT_CATS)) if (c.accepts(b)) return k;
+  for (const [k, c] of Object.entries(SLOT_CATS)) if (!c.manual && c.accepts(b)) return k;
   return null;
 }
 export const emptySlots = () => Object.fromEntries(Object.keys(SLOT_CATS).map((k) => [k, []]));
@@ -217,7 +219,7 @@ export function renderHouse(st) {
     <div class="sl-grid">${slot('house', 0, st.house)}${slot('fence', 0, st.fence)}</div>${section(st, 'struct')}`));
   if (house) {
     const g = '';
-    out.push(panel(`Plan de la maison [${esc(house.fr)}]`, section(st, 'furn') + section(st, 'cont') + section(st, 'rack'), g));
+    out.push(panel(`Plan de la maison [${esc(house.fr)}]`, section(st, 'furn') + section(st, 'cont') + section(st, 'rack') + section(st, 'car'), g));
     out.push(panel(`Système de sécurité [${esc(house.fr)}]`, section(st, 'hfuse') + section(st, 'hmod'), g));
   } else out.push(panel('Plan de la maison', '', 'Choisis d\'abord ta maison dans la parcelle.'));
   if (fence) {

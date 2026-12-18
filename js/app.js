@@ -1,10 +1,10 @@
-import { NODES, BASE, BRANCHES } from './data.js?v=20261218233834';
-import { compute, BASE_BY_ID, HOUSES } from './calc.js?v=20261218233834';
+import { NODES, BASE, BRANCHES } from './data.js?v=20261218234104';
+import { compute, BASE_BY_ID, HOUSES } from './calc.js?v=20261218234104';
 const HOUSE_OK = new Set(HOUSES.map((h) => h.id));
-import { analyze } from './detect.js?v=20261218233834';
-import { initOcr } from './ocr.js?v=20261218233834';
-import { mountTree, updateTree } from './treeview.js?v=20261218233834';
-import { renderHouse, initPicker, openPicker, emptySlots, slotCat, placeDetected, icon, fixSlots, migrateGrow, toggleTable, toggleUpgrade } from './houseview.js?v=20261218233834';
+import { analyze } from './detect.js?v=20261218234104';
+import { initOcr } from './ocr.js?v=20261218234104';
+import { mountTree, updateTree } from './treeview.js?v=20261218234104';
+import { renderHouse, initPicker, openPicker, emptySlots, slotCat, placeDetected, icon, fixSlots, migrateGrow, toggleTable, toggleUpgrade } from './houseview.js?v=20261218234104';
 
 const $ = (id) => document.getElementById(id);
 const KEY = 'rrauto:v1';
@@ -29,6 +29,7 @@ function load() {
       // les armoires grillagées vont dans les rayonnages (pas dans les conteneurs)
       s.slots.cont = s.slots.cont.map((id) => { if (id && /^cage_/.test(id)) { s.slots.rack.push(id); return null; } return id; });
       if (s.house && !HOUSE_OK.has(s.house)) s.house = null; // le manoir n'est pas en jeu
+      if (!s.slots.car[0]) { const car = Object.keys(s.items).find((id) => BASE_BY_ID.get(id)?.s === 'cars'); if (car) { s.slots.car[0] = car; if (--s.items[car] <= 0) delete s.items[car]; } }
       migrateGrow(s);
       return s;
     }
@@ -224,7 +225,8 @@ function apply(f) {
     case 'item': {
       if (!confirmed('i', f.id)) return false;
       if (slotCat(f.id)) { if (!placeDetected(st, f.id)) return false; log(name(f.id) + ' posé dans le plan'); return true; }
-      if (st.items[f.id]) return false;
+      if (BASE_BY_ID.get(f.id)?.s === 'cars' && st.house && !st.slots.car[0] && !st.items[f.id]) { st.slots.car[0] = f.id; log(name(f.id) + ' garé dans la maison'); return true; }
+      if (st.items[f.id] || st.slots.car.includes(f.id)) return false;
       st.items[f.id] = 1; log(name(f.id) + ' ajouté (ajuste la quantité si tu en as plusieurs)'); return true;
     }
   }
