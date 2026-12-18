@@ -1,0 +1,11 @@
+import { createRequire } from 'module';
+const { chromium } = createRequire(process.env.GROOT + '/')('playwright');
+const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1400, height: 1000 } });
+p.on('pageerror', (e) => console.log('ERR', e.message));
+await p.goto('http://localhost:8765/');
+await p.evaluate(() => localStorage.setItem('rrauto:v1', JSON.stringify({ house: 'mansion' })));
+await p.reload(); await p.waitForTimeout(500);
+console.log('maison chargée :', await p.evaluate(() => JSON.parse(localStorage.getItem('rrauto:v1')).house), '| prix', await p.textContent('#sumAssets'));
+await p.click('[data-slot="house"][data-n="0"]');
+console.log('choix :', await p.$$eval('.picker [data-pick]', (e) => e.map((x) => x.dataset.pick).filter(Boolean).join(',')));
+await b.close();

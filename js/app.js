@@ -1,9 +1,10 @@
-import { NODES, BASE, BRANCHES } from './data.js?v=20261218233628';
-import { compute, BASE_BY_ID } from './calc.js?v=20261218233628';
-import { analyze } from './detect.js?v=20261218233628';
-import { initOcr } from './ocr.js?v=20261218233628';
-import { mountTree, updateTree } from './treeview.js?v=20261218233628';
-import { renderHouse, initPicker, openPicker, emptySlots, slotCat, placeDetected, icon, fixSlots, migrateGrow, toggleTable, toggleUpgrade } from './houseview.js?v=20261218233628';
+import { NODES, BASE, BRANCHES } from './data.js?v=20261218233757';
+import { compute, BASE_BY_ID, HOUSES } from './calc.js?v=20261218233757';
+const HOUSE_OK = new Set(HOUSES.map((h) => h.id));
+import { analyze } from './detect.js?v=20261218233757';
+import { initOcr } from './ocr.js?v=20261218233757';
+import { mountTree, updateTree } from './treeview.js?v=20261218233757';
+import { renderHouse, initPicker, openPicker, emptySlots, slotCat, placeDetected, icon, fixSlots, migrateGrow, toggleTable, toggleUpgrade } from './houseview.js?v=20261218233757';
 
 const $ = (id) => document.getElementById(id);
 const KEY = 'rrauto:v1';
@@ -27,6 +28,7 @@ function load() {
       for (const [id, q] of Object.entries(s.items)) if (slotCat(id)) { for (let k = 0; k < q; k++) { s.slots[slotCat(id)].push(null); placeDetected(s, id, true); } delete s.items[id]; for (const c of Object.values(s.slots)) while (c.length && !c[c.length - 1]) c.pop(); }
       // les armoires grillagées vont dans les rayonnages (pas dans les conteneurs)
       s.slots.cont = s.slots.cont.map((id) => { if (id && /^cage_/.test(id)) { s.slots.rack.push(id); return null; } return id; });
+      if (s.house && !HOUSE_OK.has(s.house)) s.house = null; // le manoir n'est pas en jeu
       migrateGrow(s);
       return s;
     }

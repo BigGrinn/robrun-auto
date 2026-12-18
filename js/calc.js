@@ -2,13 +2,13 @@
 // 500 000 $ comptés = 1 an (le reste en dessous ne compte pas).
 // Argent, recherches, buissons et cargaisons : 100 %. Biens achetés : 40 % du prix d'achat.
 // Plafond : 40 ans par État (+10 ans si la dette de Lenny est payée), 1 200 ans par personnage.
-import { NODES, BASE } from './data.js?v=20261218233628';
-import { slotItems } from './houseview.js?v=20261218233628';
+import { NODES, BASE } from './data.js?v=20261218233757';
+import { slotItems } from './houseview.js?v=20261218233757';
 
 export const YEAR_COST = 500000, STATE_CAP = 40, LENNY_YEARS = 10, LIFETIME_CAP = 1200, ASSET_RATE = 0.4;
 export const BASE_BY_ID = new Map(BASE.map((b) => [b.id, b]));
 
-export const HOUSES = BASE.filter((b) => b.s === 'house');           // t1 Caravane, t2 Petite maison, t3 Manoir
+export const HOUSES = BASE.filter((b) => b.s === 'house' && !b.leak); // Caravane, Petite maison (le manoir n'est qu'une fuite, pas encore en jeu)
 export const FENCES = BASE.filter((b) => b.s === 'fence');           // t0..t3
 export const houseByTier = (t) => HOUSES.find((h) => h.t === t) || null;
 export const fenceByTier = (t) => FENCES.find((f) => f.t === t) || null;

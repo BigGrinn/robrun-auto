@@ -1,8 +1,8 @@
 // Parcelle de terrain, plan de la maison, systèmes de sécurité et salle de culture,
 // présentés comme dans le jeu : des emplacements à cliquer, remplis avec l'icône de l'objet
 // sur la couleur de son niveau.
-import { BASE, NODES } from './data.js?v=20261218233628';
-import { BASE_BY_ID, HOUSES, FENCES, ASSET_RATE } from './calc.js?v=20261218233628';
+import { BASE, NODES } from './data.js?v=20261218233757';
+import { BASE_BY_ID, HOUSES, FENCES, ASSET_RATE } from './calc.js?v=20261218233757';
 
 const ROMAN = ['0', 'I', 'II', 'III'];
 const money = (n) => (Math.round(n || 0)).toLocaleString('fr-FR').replace(/\u202f|\u00a0/g, ' ') + ' $';
@@ -45,7 +45,6 @@ export const HOUSE_SLOTS = {
   // mobilier : chaque emplacement n'accepte qu'un type de meuble (silhouette dans le jeu)
   trailer: { furn: ['bench', 'collection'], cont: 2, rack: 1, hfuse: 9, hmod: 3 },
   small_house: { furn: ['bench', 'bench', 'first_aid', 'collection'], cont: 7, rack: 2, hfuse: 27, hmod: 3 },
-  mansion: { furn: 6, cont: 7, rack: 5, hfuse: 42, hmod: 3, guess: true },
 };
 export const FENCE_SLOTS = {
   farm_fence: { ffuse: 1, fmod: 3, fwire: 1, guess: true },
@@ -217,7 +216,7 @@ export function renderHouse(st) {
   out.push(panel('Parcelle de terrain', `<p class="pl-sub">Structures de base</p>
     <div class="sl-grid">${slot('house', 0, st.house)}${slot('fence', 0, st.fence)}</div>${section(st, 'struct')}`));
   if (house) {
-    const g = HOUSE_SLOTS[st.house].guess ? 'Nombre d\'emplacements du manoir à confirmer.' : '';
+    const g = '';
     out.push(panel(`Plan de la maison [${esc(house.fr)}]`, section(st, 'furn') + section(st, 'cont') + section(st, 'rack'), g));
     out.push(panel(`Système de sécurité [${esc(house.fr)}]`, section(st, 'hfuse') + section(st, 'hmod'), g));
   } else out.push(panel('Plan de la maison', '', 'Choisis d\'abord ta maison dans la parcelle.'));
@@ -255,7 +254,7 @@ const OTHER_GROUPS = [
 ];
 export function openPicker(kind, n, current) {
   const groups = kind === 'other' ? OTHER_GROUPS.map(([label, f]) => [label, BASE.filter((b) => b.p && !slotCat(b.id) && b.s !== 'house' && b.s !== 'fence' && f(b))])
-    : [['', kind === 'house' ? HOUSES : kind === 'fence' ? FENCES : BASE.filter((b) => slotType(curSt, kind, n).accepts(b))]];
+    : [['', kind === 'house' ? HOUSES : kind === 'fence' ? FENCES : BASE.filter((b) => !b.leak && slotType(curSt, kind, n).accepts(b))]];
   const title = kind === 'house' ? 'Maison' : kind === 'fence' ? 'Clôture' : kind === 'other' ? 'Ajouter un bien' : kind === 'furn' ? 'Mobilier : ' + slotType(curSt, kind, n).empty.toLowerCase() : SLOT_CATS[kind].label;
   dlg.dataset.kind = kind; dlg.dataset.n = n;
   dlg.innerHTML = `<div class="pk-head"><h3>${title}</h3><button type="button" class="pk-close" aria-label="Fermer">✕</button></div>

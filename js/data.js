@@ -181,7 +181,7 @@ export const NODES = [{"i":0,"b":0,"x":110,"y":482,"p":-1,"t":0,"c":100000,"fr":
 {"i":172,"b":2,"x":686,"y":290,"p":171,"t":2,"c":180000,"fr":"Fil barbelé électrifié","en":"Electrified Barbed Wire","new":1}];
 export const BASE = [{"id":"trailer","g":"home","s":"house","k":"realty","p":10000,"t":1,"fr":"Caravane","en":"Trailer"},
 {"id":"small_house","g":"home","s":"house","k":"realty","p":600000,"t":2,"fr":"Petite maison","en":"Small House"},
-{"id":"mansion","g":"home","s":"house","k":"realty","p":1500000,"t":3,"fr":"Manoir","en":"Mansion"},
+{"id":"mansion","g":"home","s":"house","k":"realty","p":1500000,"t":3,"fr":"Manoir","en":"Mansion","leak":1},
 {"id":"farm_fence","g":"home","s":"fence","k":"realty","p":600,"t":0,"fr":"Clôture agricole","en":"Farm Fence"},
 {"id":"mesh_fence","g":"home","s":"fence","k":"realty","p":15000,"t":1,"fr":"Clôture grillagée","en":"Mesh Fence"},
 {"id":"metal_fence","g":"home","s":"fence","k":"realty","p":50000,"t":2,"fr":"Clôture métallique","en":"Metal Fence"},
