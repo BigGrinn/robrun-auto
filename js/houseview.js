@@ -1,8 +1,8 @@
 // Parcelle de terrain, plan de la maison, systèmes de sécurité et salle de culture,
 // présentés comme dans le jeu : des emplacements à cliquer, remplis avec l'icône de l'objet
 // sur la couleur de son niveau.
-import { BASE, NODES } from './data.js?v=20261218234819';
-import { BASE_BY_ID, HOUSES, FENCES, ASSET_RATE } from './calc.js?v=20261218234819';
+import { BASE, NODES } from './data.js?v=20261218235251';
+import { BASE_BY_ID, HOUSES, FENCES, ASSET_RATE } from './calc.js?v=20261218235251';
 
 const ROMAN = ['0', 'I', 'II', 'III'];
 const money = (n) => (Math.round(n || 0)).toLocaleString('fr-FR').replace(/\u202f|\u00a0/g, ' ') + ' $';
@@ -39,6 +39,8 @@ export const SLOT_CATS = {
   gtable: { label: 'Tables de culture', empty: 'Table', accepts: (b) => b.id === 'grow_table' },
   gupg: { label: 'Améliorations', empty: 'Amélioration', accepts: (b) => b.s === 'grow' },
   gbush: { label: 'Buissons', empty: 'Buisson', accepts: (b) => b.s === 'bush' },
+  sfuse: { label: 'Amélioration de la défense', empty: 'Fusible', accepts: (b) => b.s === 'fuse', manual: true },
+  smod: { label: 'Modules spéciaux', empty: 'Alarme', accepts: (b) => b.s === 'alarm', manual: true },
   // place de la voiture personnelle ; les autres voitures (garages) restent dans « Autres biens »
   car: { label: 'Véhicule', empty: 'Voiture', accepts: (b) => b.s === 'cars', manual: true },
   ctune: { label: 'Améliorations de la voiture', empty: 'Amélioration', accepts: (b) => b.s === 'tune', manual: true },
@@ -50,11 +52,14 @@ export const HOUSE_SLOTS = {
   small_house: { furn: ['bench', 'bench', 'first_aid', 'collection'], cont: 7, rack: 2, car: 1, hfuse: 27, hmod: 3 },
 };
 export const FENCE_SLOTS = {
-  farm_fence: { ffuse: 1, fmod: 3, fwire: 1, guess: true },
+  farm_fence: { ffuse: 0, fmod: 0, fwire: 0, none: true },
   mesh_fence: { ffuse: 3, fmod: 3, fwire: 1 },
-  metal_fence: { ffuse: 6, fmod: 3, fwire: 1, guess: true },
-  concrete_fence: { ffuse: 9, fmod: 3, fwire: 1, guess: true },
+  metal_fence: { ffuse: 6, fmod: 3, fwire: 1 },
+  concrete_fence: { ffuse: 9, fmod: 3, fwire: 1 },
 };
+// système de sécurité des structures supplémentaires (fusibles d'après robrun.info, 3 alarmes chacune)
+export const STRUCT_FUSES = { car_garage: 6, large_car_garage: 12, warehouse: 15, workshop: 9, grow_room: 9, chem_lab: 6 };
+const SFUSE_BLOCK = 15, SMOD_BLOCK = 3;
 // listes libres : toujours un emplacement vide de plus, jusqu'à ce maximum
 // par salle de culture : 6 tables ; sur chaque table, 1 amélioration de chaque type et 6 buissons
 const TBL_UPG = 3, TBL_BUSH = 6;
@@ -78,7 +83,7 @@ function slotType(st, kind, n) {
 }
 const FENCE_KINDS = new Set(['ffuse', 'fmod', 'fwire']);
 const GROW_KINDS = new Set(['gtable', 'gupg', 'gbush']);
-const COMPACT = new Set(['hfuse', 'ffuse', 'hmod', 'fmod']);
+const COMPACT = new Set(['hfuse', 'ffuse', 'hmod', 'fmod', 'sfuse', 'smod']);
 const DEFAULT_KIND = { fuse: 'hfuse', alarm: 'hmod' };
 const growRooms = (st) => st.slots.struct.slice(0, STRUCT_SLOTS).filter((id) => id === 'grow_room').length;
 const hasGrowRoom = (st) => growRooms(st) > 0;
@@ -94,6 +99,8 @@ export const emptySlots = () => Object.fromEntries(Object.keys(SLOT_CATS).map((k
 
 // nombre d'emplacements affichés ; maxCap = nombre qui compte dans le calcul
 export function capacity(st, kind, maxCap = false) {
+  if (kind === 'sfuse') return STRUCT_SLOTS * SFUSE_BLOCK;
+  if (kind === 'smod') return STRUCT_SLOTS * SMOD_BLOCK;
   if (kind === 'ctune') return TUNE_TYPES.length;
   if (kind === 'struct') return STRUCT_SLOTS;
   if (kind in PER_ROOM) return PER_ROOM[kind] * growRooms(st);
@@ -105,7 +112,7 @@ export function capacity(st, kind, maxCap = false) {
 export function slotItems(st) {
   const out = [];
   for (const kind of Object.keys(SLOT_CATS)) (st.slots[kind] || []).slice(0, capacity(st, kind, true)).forEach((id, i) => {
-    if (id && (tableOf(kind, i) == null || tableHas(st, tableOf(kind, i))) && (kind !== 'ctune' || st.slots.car[0])) out.push(id);
+    if (id && (tableOf(kind, i) == null || tableHas(st, tableOf(kind, i))) && (kind !== 'ctune' || st.slots.car[0]) && structSlotOk(st, kind, i)) out.push(id);
   });
   return out;
 }
@@ -223,6 +230,15 @@ export function setTune(st, k, id) {
   arr[k] = arr[k] === id ? null : id || null;
   while (arr.length && !arr[arr.length - 1]) arr.pop();
 }
+function structSlotOk(st, kind, i) {
+  if (kind !== 'sfuse' && kind !== 'smod') return true;
+  const block = kind === 'sfuse' ? SFUSE_BLOCK : SMOD_BLOCK, k = Math.floor(i / block), id = st.slots.struct[k];
+  const n = kind === 'sfuse' ? STRUCT_FUSES[id] || 0 : STRUCT_FUSES[id] ? SMOD_BLOCK : 0;
+  return i % block < n;
+}
+// emplacements start .. start+n-1 d'une liste
+const block = (st, kind, label, start, n) => n ? `<p class="pl-sub">${label || SLOT_CATS[kind].label}</p>
+    <div class="sl-grid${COMPACT.has(kind) ? ' compact' : ''}">${Array.from({ length: n }, (_, i) => slot(kind, start + i, st.slots[kind][start + i])).join('')}</div>` : '';
 const growTables = (st, room) => `<p class="pl-sub">Tables de culture</p><div class="gt-list">${Array.from({ length: PER_ROOM.gtable }, (_, k) => growTable(st, room * PER_ROOM.gtable + k, k + 1)).join('')}</div>`;
 const panel = (title, body, note) => `<div class="plan"><h3 class="pl-title">${title}</h3>${body}${note ? `<p class="pl-empty">${note}</p>` : ''}</div>`;
 
@@ -244,8 +260,13 @@ export function renderHouse(st) {
   } else out.push(panel('Plan de la maison', '', 'Choisis d\'abord ta maison dans la parcelle.'));
   if (fence) {
     out.push(panel(`Système de sécurité [${esc(fence.fr)}]`, section(st, 'ffuse') + section(st, 'fmod') + section(st, 'fwire'),
-      FENCE_SLOTS[st.fence]?.guess ? 'Nombre d\'emplacements de cette clôture à confirmer.' : ''));
+      FENCE_SLOTS[st.fence]?.none ? 'Cette clôture n\'a pas de système de sécurité : pas de fusibles, d\'alarmes ni de barbelé.' : ''));
   }
+  st.slots.struct.slice(0, STRUCT_SLOTS).forEach((id, k) => {
+    if (!STRUCT_FUSES[id]) return;
+    out.push(panel(`Système de sécurité [${esc(BASE_BY_ID.get(id).fr)}]`,
+      block(st, 'sfuse', null, k * SFUSE_BLOCK, STRUCT_FUSES[id]) + block(st, 'smod', null, k * SMOD_BLOCK, SMOD_BLOCK)));
+  });
   const rooms = growRooms(st);
   for (let r = 0; r < rooms; r++) {
     out.push(panel('Salle de culture' + (rooms > 1 ? ' ' + (r + 1) : ''),
