@@ -36,7 +36,7 @@ export async function analyze(frame, img) {
   const W = frame.width, H = frame.height;
   const findings = [];
 
-  if (looksLikeTree(img)) return analyzeTree(img);
+  if (looksLikeTree(img)) return analyzeTree(frame, img);
 
   // 1) Panneau de gauche (coffre, meuble, maison, terrain, voiture…)
   const t = norm((await read(frame, W, H, ZONES.panelTitle, 'text')).text);
@@ -94,14 +94,21 @@ export async function analyze(frame, img) {
 // Arbre de Lenny : on repère les cases, on cale le plan de l'arbre dessus,
 // puis chaque case vue est notée apprise (fond gris clair) ou non.
 let treeSize = 0;
-function analyzeTree(img) {
+async function analyzeTree(frame, img) {
+  // en haut à droite : argent blanchi (avec la carte) et argent liquide de toute la maison
+  const money = [];
+  const bank = parseNumber((await read(frame, frame.width, frame.height, ZONES.treeBank, 'money')).text);
+  if (bank != null) money.push({ type: 'bank', value: bank });
+  const cashTxt = (await read(frame, frame.width, frame.height, ZONES.treeCash, 'darkmoney')).text;
+  const cash = parseNumber(cashTxt.replace(/^[$5S]/, '')); // le « $ » est parfois lu « 5 »
+  if (cash != null && /^[$5S]\d/.test(cashTxt)) money.push({ type: 'houseCash', value: cash });
   let { nodes, size } = findNodes(img, treeSize || undefined);
   let fit = fitTree(nodes, NODES);
   if (!fit && treeSize) { ({ nodes, size } = findNodes(img)); fit = fitTree(nodes, NODES); }
   treeSize = fit ? size : 0;
-  if (!fit) return { screen: 'Arbre de Lenny (position non reconnue, dézoome un peu)', findings: [] };
+  if (!fit) return { screen: 'Arbre de Lenny (position non reconnue, dézoome un peu)', findings: money };
   return {
     screen: `Arbre de Lenny (${fit.inliers} livraisons visibles)`,
-    findings: [{ type: 'tree', learned: fit.matches.filter((m) => m.done).map((m) => m.node), seen: fit.matches.map((m) => m.node) }],
+    findings: [...money, { type: 'tree', learned: fit.matches.filter((m) => m.done).map((m) => m.node), seen: fit.matches.map((m) => m.node) }],
   };
 }

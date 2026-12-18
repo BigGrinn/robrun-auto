@@ -12,7 +12,7 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 
 // ---------- état ----------
 function blank() {
-  return { containers: [], bank: 0, launderStock: 0, extraMoney: 0, extraGoods: 0, house: null, fence: null,
+  return { containers: [], houseCash: null, bank: 0, launderStock: 0, extraMoney: 0, extraGoods: 0, house: null, fence: null,
     items: {}, extraAssets: 0, authority: null, lenny: false, research: new Set() };
 }
 let st = load();
@@ -42,6 +42,9 @@ function render() {
     if (document.activeElement !== $(id)) $(id).value = st[id] ? money(st[id]).replace(' $', '') : '';
   }
   if (document.activeElement !== $('authority')) $('authority').value = st.authority ?? '';
+  if (document.activeElement !== $('houseCash')) $('houseCash').value = st.houseCash == null ? '' : money(st.houseCash).replace(' $', '');
+  $('containersNote').hidden = st.houseCash == null || !st.containers.length;
+  $('containers').classList.toggle('dim', st.houseCash != null);
   $('lenny').checked = st.lenny;
   $('house').value = st.house || '';
   $('fence').value = st.fence || '';
@@ -87,6 +90,7 @@ function bindUi() {
     $(id).addEventListener('input', () => { st[id] = parseInput($(id).value); render(); });
     $(id).addEventListener('blur', render);
   }
+  $('houseCash').addEventListener('input', () => { const v = $('houseCash').value.trim(); st.houseCash = v === '' ? null : parseInput(v); render(); });
   $('authority').addEventListener('input', () => { const v = $('authority').value.trim(); st.authority = v === '' ? null : parseInput(v); render(); });
   $('lenny').addEventListener('change', () => { st.lenny = $('lenny').checked; render(); });
   $('house').addEventListener('change', () => { st.house = $('house').value || null; render(); });
@@ -193,10 +197,10 @@ function apply(f) {
       lastContainer = { title: f.title, index: st.containers.length - 1 };
       log(`${f.title} ajouté : ${money(f.amount)}`); return true;
     }
-    case 'bank': case 'launderStock': case 'authority': {
+    case 'bank': case 'launderStock': case 'authority': case 'houseCash': {
       if (!confirmed(f.type, f.value) || st[f.type] === f.value) return false;
       st[f.type] = f.value;
-      log({ bank: 'Compte bancaire', launderStock: 'Espèces stockées', authority: 'Peine actuelle' }[f.type] + ' : ' + (f.type === 'authority' ? f.value + ' ans' : money(f.value)));
+      log({ bank: 'Argent blanchi', launderStock: 'Espèces stockées', authority: 'Peine actuelle', houseCash: 'Argent liquide de la maison' }[f.type] + ' : ' + (f.type === 'authority' ? f.value + ' ans' : money(f.value)));
       return true;
     }
     case 'house': case 'fence': {

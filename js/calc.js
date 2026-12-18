@@ -13,7 +13,9 @@ export const houseByTier = (t) => HOUSES.find((h) => h.t === t) || null;
 export const fenceByTier = (t) => FENCES.find((f) => f.t === t) || null;
 
 export function compute(st) {
-  const money = st.containers.reduce((a, c) => a + (c.amount || 0), 0)
+  // L'écran Livraisons donne l'argent liquide de toute la maison : il remplace la somme des coffres.
+  const containers = st.containers.reduce((a, c) => a + (c.amount || 0), 0);
+  const money = (st.houseCash != null ? st.houseCash : containers)
     + (st.bank || 0) + (st.launderStock || 0) + (st.extraMoney || 0);
   const research = [...st.research].reduce((a, i) => a + (NODES[i]?.c || 0), 0);
   const goods = st.extraGoods || 0; // buissons, cargaisons (100 %)

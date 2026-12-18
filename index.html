@@ -50,8 +50,10 @@
   <div class="grid">
     <section class="card">
       <h2>Argent <small>compté à 100 %</small></h2>
+      <label class="field"><span>Argent liquide de la maison (en haut à droite des Livraisons)</span><input id="houseCash" type="text" inputmode="numeric" placeholder="ouvre les Livraisons (H)"></label>
       <table class="rows" id="containers"><tbody></tbody></table>
-      <label class="field"><span>Compte bancaire</span><input id="bank" type="text" inputmode="numeric"></label>
+      <p id="containersNote" class="muted small" hidden>Les coffres ci-dessus sont déjà inclus dans l'argent de la maison : ils ne sont pas comptés deux fois.</p>
+      <label class="field"><span>Argent blanchi (compte bancaire)</span><input id="bank" type="text" inputmode="numeric"></label>
       <label class="field"><span>Bureau de blanchiment (espèces stockées)</span><input id="launderStock" type="text" inputmode="numeric"></label>
       <label class="field"><span>Autre argent</span><input id="extraMoney" type="text" inputmode="numeric"></label>
       <label class="field"><span>Buissons et cargaisons</span><input id="extraGoods" type="text" inputmode="numeric"></label>

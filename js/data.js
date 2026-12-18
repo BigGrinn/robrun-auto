@@ -307,4 +307,6 @@ export const BASE = [{"id":"trailer","g":"home","s":"house","k":"realty","p":100
 {"id":"hard_crystal_3","g":"cargo","s":"goods","k":"containers","p":75000,"t":3,"fr":"Cristaux solides","en":"Hard Crystals"},
 {"id":"weapon_parts_1","g":"cargo","s":"goods","k":"containers","p":25000,"t":1,"fr":"Caisse de pièces d'armes","en":"Weapon Parts Box"},
 {"id":"weapon_parts_2","g":"cargo","s":"goods","k":"containers","p":40000,"t":2,"fr":"Caisse de pièces d'armes","en":"Weapon Parts Box"},
-{"id":"weapon_parts_3","g":"cargo","s":"goods","k":"containers","p":120000,"t":3,"fr":"Caisse de pièces d'armes","en":"Weapon Parts Box"}];
+{"id":"weapon_parts_3","g":"cargo","s":"goods","k":"containers","p":120000,"t":3,"fr":"Caisse de pièces d'armes","en":"Weapon Parts Box"},
+{"id":"barbed_wire_1","g":"def","s":"wire","k":"upgrades","p":40000,"t":1,"fr":"Fil barbelé","en":"Barbed Wire"},
+{"id":"barbed_wire_2","g":"def","s":"wire","k":"upgrades","p":80000,"t":2,"fr":"Fil barbelé (niveau II)","en":"Barbed Wire (tier II)"}];

@@ -14,6 +14,8 @@ export const ZONES = {
   authTitle:   [20, 28, 200, 90],      // « AUTORITÉ »
   authValue:   [1310, 38, 1394, 64],   // peine totale « 234 # »
   bagHeader:   [775, 218, 900, 250],   // « SAC » (présent quand un inventaire est ouvert)
+  treeBank:    [1176, 44, 1234, 70],   // écran Livraisons : argent blanchi (à gauche de la carte)
+  treeCash:    [1306, 48, 1390, 67],   // écran Livraisons : argent liquide de la maison (fond vert)
 };
 
 // Emplacements 3 colonnes du panneau de gauche.

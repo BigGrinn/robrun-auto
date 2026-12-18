@@ -24,15 +24,22 @@ export function prepare(source, W, H, zone, kind = 'text') {
   const c = document.createElement('canvas');
   c.width = w * scaleUp + 2 * pad; c.height = h * scaleUp + 2 * pad;
   const ctx = c.getContext('2d', { willReadFrequently: true });
-  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, c.width, c.height);
+  ctx.fillStyle = kind === 'darkmoney' ? '#fff' : '#000'; ctx.fillRect(0, 0, c.width, c.height);
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(source, x, y, w, h, pad, pad, w * scaleUp, h * scaleUp);
   const im = ctx.getImageData(0, 0, c.width, c.height), d = im.data;
   for (let i = 0; i < d.length; i += 4) {
     // Titres : texte blanc (même sur fond clair). Montants : blanc ou jaune sur fond sombre.
-    const v = kind === 'money' ? Math.max(d[i], d[i + 1], d[i + 2]) : Math.min(d[i], d[i + 1], d[i + 2]);
-    const lo = kind === 'money' ? 110 : 160, hi = kind === 'money' ? 150 : 195;
-    const o = v >= hi ? 0 : v <= lo ? 255 : Math.round(255 * (hi - v) / (hi - lo));
+    let o;
+    if (kind === 'darkmoney') {
+      // texte sombre sur fond vert clair
+      const v = Math.max(d[i], d[i + 1], d[i + 2]);
+      o = v <= 130 ? 0 : v >= 175 ? 255 : Math.round(255 * (v - 130) / 45);
+    } else {
+      const v = kind === 'money' ? Math.max(d[i], d[i + 1], d[i + 2]) : Math.min(d[i], d[i + 1], d[i + 2]);
+      const lo = kind === 'money' ? 110 : 160, hi = kind === 'money' ? 150 : 195;
+      o = v >= hi ? 0 : v <= lo ? 255 : Math.round(255 * (hi - v) / (hi - lo));
+    }
     d[i] = d[i + 1] = d[i + 2] = o;
   }
   ctx.putImageData(im, 0, 0);
@@ -50,7 +57,7 @@ export function read(source, W, H, zone, kind = 'text') {
     if (single) c = triple(c);
     await w.setParameters({
       tessedit_pageseg_mode: '7',
-      tessedit_char_whitelist: kind === 'money' ? '$0123456789.,#' : 'ABCDEFGHIJKLMNOPQRSTUVWXYZÉÈÊÀÂÔÛÎÇ-[]\' 0123456789',
+      tessedit_char_whitelist: kind !== 'text' ? '$0123456789.,#' : 'ABCDEFGHIJKLMNOPQRSTUVWXYZÉÈÊÀÂÔÛÎÇ-[]\' 0123456789',
     });
     const { data } = await w.recognize(c);
     let text = data.text.trim();
