@@ -25,6 +25,8 @@ function load() {
       const s = { ...blank(), ...o, research: new Set(o.research || []), slots: { ...emptySlots(), ...(o.slots || {}) } };
       // anciennes versions : meubles et structures rangés dans la liste des biens → emplacements
       for (const [id, q] of Object.entries(s.items)) if (slotCat(id)) { for (let k = 0; k < q; k++) { s.slots[slotCat(id)].push(null); placeDetected(s, id); } delete s.items[id]; for (const c of Object.values(s.slots)) while (c.length && !c[c.length - 1]) c.pop(); }
+      // les armoires grillagées vont dans les rayonnages (pas dans les conteneurs)
+      s.slots.cont = s.slots.cont.map((id) => { if (id && /^cage_/.test(id)) { s.slots.rack.push(id); return null; } return id; });
       return s;
     }
   } catch { /* état vide */ }

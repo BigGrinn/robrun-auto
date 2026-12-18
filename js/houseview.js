@@ -28,8 +28,8 @@ for (const b of BASE) if (!(b.id in ICON_NODE)) {
 // Catégories d'emplacements : ce qu'on peut y poser
 export const SLOT_CATS = {
   furn: { label: 'Mobilier', empty: 'Meuble', accepts: (b) => b.s === 'work' },
-  cont: { label: 'Conteneurs', empty: 'Conteneur', accepts: (b) => /^(safe|cage|stand)_/.test(b.id) },
-  rack: { label: 'Rayonnages', empty: 'Rayonnage', accepts: (b) => /^rack_/.test(b.id) },
+  cont: { label: 'Conteneurs', empty: 'Conteneur', accepts: (b) => /^(safe|stand)_/.test(b.id) },
+  rack: { label: 'Rayonnages', empty: 'Rayonnage', accepts: (b) => /^(rack|cage)_/.test(b.id) },
   struct: { label: 'Structures supplémentaires', empty: 'Structure', accepts: (b) => b.s === 'build' },
   hfuse: { label: 'Amélioration de la défense', empty: 'Fusible', accepts: (b) => b.s === 'fuse' },
   hmod: { label: 'Modules spéciaux', empty: 'Alarme', accepts: (b) => b.s === 'alarm' },
