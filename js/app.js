@@ -1,9 +1,9 @@
-import { NODES, BASE, BRANCHES } from './data.js?v=20261218220819';
-import { compute, BASE_BY_ID } from './calc.js?v=20261218220819';
-import { analyze } from './detect.js?v=20261218220819';
-import { initOcr } from './ocr.js?v=20261218220819';
-import { mountTree, updateTree } from './treeview.js?v=20261218220819';
-import { renderHouse, initPicker, openPicker, emptySlots, slotCat, placeDetected, icon } from './houseview.js?v=20261218220819';
+import { NODES, BASE, BRANCHES } from './data.js?v=20261218221132';
+import { compute, BASE_BY_ID } from './calc.js?v=20261218221132';
+import { analyze } from './detect.js?v=20261218221132';
+import { initOcr } from './ocr.js?v=20261218221132';
+import { mountTree, updateTree } from './treeview.js?v=20261218221132';
+import { renderHouse, initPicker, openPicker, emptySlots, slotCat, placeDetected, icon, fixSlots } from './houseview.js?v=20261218221132';
 
 const $ = (id) => document.getElementById(id);
 const KEY = 'rrauto:v1';
@@ -36,6 +36,7 @@ function save() { localStorage.setItem(KEY, JSON.stringify({ ...st, research: [.
 
 // ---------- rendu ----------
 function render() {
+  fixSlots(st);
   const r = compute(st);
   $('years').textContent = r.years;
   $('counted').textContent = money(r.counted);
