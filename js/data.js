@@ -177,8 +177,8 @@ export const NODES = [{"i":0,"b":0,"x":110,"y":482,"p":-1,"t":0,"c":100000,"fr":
 {"i":168,"b":7,"x":2254,"y":98,"p":164,"t":3,"c":80000,"fr":"Caméra d'action","en":"Action Camera"},
 {"i":169,"b":7,"x":2318,"y":194,"p":165,"t":2,"c":50000,"fr":"Outil de piratage USB","en":"USB Hacking Tool"},
 {"i":170,"b":7,"x":2318,"y":98,"p":169,"t":3,"c":100000,"fr":"Clés de coffres bancaires","en":"Deposit Box Keys"},
-{"i":171,"b":2,"x":686,"y":482,"p":-1,"t":1,"c":0,"fr":"Fil barbelé","en":"Barbed Wire","new":1},
-{"i":172,"b":2,"x":686,"y":290,"p":171,"t":2,"c":0,"fr":"Fil barbelé (niveau II)","en":"Barbed Wire (tier II)","new":1}];
+{"i":171,"b":2,"x":686,"y":482,"p":-1,"t":1,"c":60000,"fr":"Fil barbelé","en":"Barbed Wire","new":1},
+{"i":172,"b":2,"x":686,"y":290,"p":171,"t":2,"c":180000,"fr":"Fil barbelé électrifié","en":"Electrified Barbed Wire","new":1}];
 export const BASE = [{"id":"trailer","g":"home","s":"house","k":"realty","p":10000,"t":1,"fr":"Caravane","en":"Trailer"},
 {"id":"small_house","g":"home","s":"house","k":"realty","p":600000,"t":2,"fr":"Petite maison","en":"Small House"},
 {"id":"mansion","g":"home","s":"house","k":"realty","p":1500000,"t":3,"fr":"Manoir","en":"Mansion"},
@@ -225,7 +225,7 @@ export const BASE = [{"id":"trailer","g":"home","s":"house","k":"realty","p":100
 {"id":"cargo_saw","g":"upg","s":"open","k":"upgrades","p":41000,"t":2,"fr":"Scie à cargaison","en":"Cargo Saw"},
 {"id":"vise","g":"upg","s":"open","k":"upgrades","p":250000,"t":3,"fr":"Étau d'établi","en":"Bench Vise"},
 {"id":"printer_1","g":"upg","s":"exch","k":"upgrades","p":30000,"t":1,"fr":"Imprimante d'étiquettes","en":"Label Printer"},
-{"id":"printer_3","g":"upg","s":"exch","k":"upgrades","p":null,"t":3,"fr":"Imprimante d'étiquettes","en":"Label Printer"},
+{"id":"printer_3","g":"upg","s":"exch","k":"upgrades","p":150000,"t":3,"fr":"Imprimante d'étiquettes","en":"Label Printer"},
 {"id":"toolbox_2","g":"upg","s":"exch","k":"upgrades","p":200000,"t":2,"fr":"Caisse à outils","en":"Toolbox"},
 {"id":"toolbox_3","g":"upg","s":"exch","k":"upgrades","p":400000,"t":3,"fr":"Caisse à outils","en":"Toolbox"},
 {"id":"counter_1","g":"upg","s":"cash","k":"upgrades","p":30000,"t":1,"fr":"Compteuse de billets","en":"Banknote Counter"},
@@ -275,7 +275,7 @@ export const BASE = [{"id":"trailer","g":"home","s":"house","k":"realty","p":100
 {"id":"fuse_3","g":"def","s":"fuse","k":"fuses","p":250000,"t":3,"fr":"Fusible électronique (protection 5)","en":"Electronic Fuse (protection 5)"},
 {"id":"alarm_location","g":"def","s":"alarm","k":"upgrades","p":30000,"t":1,"fr":"Système d'alarme (tout le lieu)","en":"Alarm System (whole location)"},
 {"id":"alarm_owner","g":"def","s":"alarm","k":"upgrades","p":60000,"t":2,"fr":"Système d'alarme (propriétaire uniquement)","en":"Alarm System (owner only)"},
-{"id":"alarm_clan","g":"def","s":"alarm","k":"upgrades","p":200000,"t":2,"fr":"Système d'alarme de clan","en":"Clan Alarm System"},
+{"id":"alarm_clan","g":"def","s":"alarm","k":"upgrades","p":200000,"t":3,"fr":"Système d'alarme de clan","en":"Clan Alarm System"},
 {"id":"bush_growing_1","g":"cargo","s":"bush","k":"bushes","p":20000,"t":1,"fr":"Buisson en croissance","en":"Growing Bush"},
 {"id":"bush_growing_2","g":"cargo","s":"bush","k":"bushes","p":30000,"t":2,"fr":"Buisson en croissance","en":"Growing Bush"},
 {"id":"bush_growing_3","g":"cargo","s":"bush","k":"bushes","p":40000,"t":3,"fr":"Buisson en croissance","en":"Growing Bush"},
@@ -309,4 +309,4 @@ export const BASE = [{"id":"trailer","g":"home","s":"house","k":"realty","p":100
 {"id":"weapon_parts_2","g":"cargo","s":"goods","k":"containers","p":40000,"t":2,"fr":"Caisse de pièces d'armes","en":"Weapon Parts Box"},
 {"id":"weapon_parts_3","g":"cargo","s":"goods","k":"containers","p":120000,"t":3,"fr":"Caisse de pièces d'armes","en":"Weapon Parts Box"},
 {"id":"barbed_wire_1","g":"def","s":"wire","k":"upgrades","p":40000,"t":1,"fr":"Fil barbelé","en":"Barbed Wire"},
-{"id":"barbed_wire_2","g":"def","s":"wire","k":"upgrades","p":80000,"t":2,"fr":"Fil barbelé (niveau II)","en":"Barbed Wire (tier II)"}];
+{"id":"barbed_wire_2","g":"def","s":"wire","k":"upgrades","p":80000,"t":2,"fr":"Fil barbelé électrifié","en":"Electrified Barbed Wire"}];

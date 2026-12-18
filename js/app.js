@@ -1,9 +1,9 @@
-import { NODES, BASE, BRANCHES } from './data.js?v=20261218233125';
-import { compute, BASE_BY_ID } from './calc.js?v=20261218233125';
-import { analyze } from './detect.js?v=20261218233125';
-import { initOcr } from './ocr.js?v=20261218233125';
-import { mountTree, updateTree } from './treeview.js?v=20261218233125';
-import { renderHouse, initPicker, openPicker, emptySlots, slotCat, placeDetected, icon, fixSlots, migrateGrow, toggleTable, toggleUpgrade } from './houseview.js?v=20261218233125';
+import { NODES, BASE, BRANCHES } from './data.js?v=20261218233628';
+import { compute, BASE_BY_ID } from './calc.js?v=20261218233628';
+import { analyze } from './detect.js?v=20261218233628';
+import { initOcr } from './ocr.js?v=20261218233628';
+import { mountTree, updateTree } from './treeview.js?v=20261218233628';
+import { renderHouse, initPicker, openPicker, emptySlots, slotCat, placeDetected, icon, fixSlots, migrateGrow, toggleTable, toggleUpgrade } from './houseview.js?v=20261218233628';
 
 const $ = (id) => document.getElementById(id);
 const KEY = 'rrauto:v1';
