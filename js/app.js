@@ -1,9 +1,9 @@
-import { NODES, BASE, BRANCHES } from './data.js?v=20261218232613';
-import { compute, BASE_BY_ID } from './calc.js?v=20261218232613';
-import { analyze } from './detect.js?v=20261218232613';
-import { initOcr } from './ocr.js?v=20261218232613';
-import { mountTree, updateTree } from './treeview.js?v=20261218232613';
-import { renderHouse, initPicker, openPicker, emptySlots, slotCat, placeDetected, icon, changeUpgrade, fixSlots } from './houseview.js?v=20261218232613';
+import { NODES, BASE, BRANCHES } from './data.js?v=20261218233125';
+import { compute, BASE_BY_ID } from './calc.js?v=20261218233125';
+import { analyze } from './detect.js?v=20261218233125';
+import { initOcr } from './ocr.js?v=20261218233125';
+import { mountTree, updateTree } from './treeview.js?v=20261218233125';
+import { renderHouse, initPicker, openPicker, emptySlots, slotCat, placeDetected, icon, fixSlots, migrateGrow, toggleTable, toggleUpgrade } from './houseview.js?v=20261218233125';
 
 const $ = (id) => document.getElementById(id);
 const KEY = 'rrauto:v1';
@@ -15,18 +15,19 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 // ---------- état ----------
 function blank() {
   return { containers: [], houseCash: null, bank: 0, launderStock: 0, extraMoney: 0, extraGoods: 0, house: null, fence: null,
-    items: {}, slots: emptySlots(), extraAssets: 0, authority: null, lenny: false, research: new Set() };
+    items: {}, slots: emptySlots(), growV: 2, extraAssets: 0, authority: null, lenny: false, research: new Set() };
 }
 let st = load();
 function load() {
   try {
     const o = JSON.parse(localStorage.getItem(KEY));
     if (o) {
-      const s = { ...blank(), ...o, research: new Set(o.research || []), slots: { ...emptySlots(), ...(o.slots || {}) } };
+      const s = { ...blank(), ...o, research: new Set(o.research || []), growV: o.growV, slots: { ...emptySlots(), ...(o.slots || {}) } };
       // anciennes versions : meubles et structures rangés dans la liste des biens → emplacements
       for (const [id, q] of Object.entries(s.items)) if (slotCat(id)) { for (let k = 0; k < q; k++) { s.slots[slotCat(id)].push(null); placeDetected(s, id, true); } delete s.items[id]; for (const c of Object.values(s.slots)) while (c.length && !c[c.length - 1]) c.pop(); }
       // les armoires grillagées vont dans les rayonnages (pas dans les conteneurs)
       s.slots.cont = s.slots.cont.map((id) => { if (id && /^cage_/.test(id)) { s.slots.rack.push(id); return null; } return id; });
+      migrateGrow(s);
       return s;
     }
   } catch { /* état vide */ }
@@ -100,8 +101,10 @@ function bindUi() {
       openPicker(k, n, k === 'house' || k === 'fence' ? st[k] : st.slots[k][n]);
       return;
     }
-    const u = e.target.closest('[data-upg]');
-    if (u) { changeUpgrade(st, +u.dataset.room, u.dataset.upg, +u.dataset.d); render(); return; }
+    const g = e.target.closest('[data-gt]');
+    if (g) { toggleTable(+g.dataset.gt); render(); return; }
+    const u = e.target.closest('[data-gup]');
+    if (u) { const [t, k] = u.dataset.gup.split(':').map(Number); toggleUpgrade(st, t, k); render(); return; }
     const q = e.target.closest('[data-q]');
     if (q) { const id = q.dataset.q; st.items[id] = (st.items[id] || 0) + +q.dataset.d; if (st.items[id] <= 0) delete st.items[id]; render(); return; }
   });
@@ -231,7 +234,7 @@ mountTree($('tree'), toggleResearch);
 initPicker((kind, n, id) => {
   if (kind === 'other') { if (id) st.items[id] = (st.items[id] || 0) + 1; }
   else if (kind === 'house' || kind === 'fence') st[kind] = id;
-  else { st.slots[kind][n] = id; for (let i = st.slots[kind].length - 1; i >= 0 && !st.slots[kind][i]; i--) st.slots[kind].length = i; }
+  else { if (kind === 'gtable') toggleTable(n, !!id); st.slots[kind][n] = id; for (let i = st.slots[kind].length - 1; i >= 0 && !st.slots[kind][i]; i--) st.slots[kind].length = i; }
   render();
 });
 bindUi();

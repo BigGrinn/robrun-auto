@@ -1,8 +1,8 @@
 // Parcelle de terrain, plan de la maison, systèmes de sécurité et salle de culture,
 // présentés comme dans le jeu : des emplacements à cliquer, remplis avec l'icône de l'objet
 // sur la couleur de son niveau.
-import { BASE, NODES } from './data.js?v=20261218232613';
-import { BASE_BY_ID, HOUSES, FENCES, ASSET_RATE } from './calc.js?v=20261218232613';
+import { BASE, NODES } from './data.js?v=20261218233125';
+import { BASE_BY_ID, HOUSES, FENCES, ASSET_RATE } from './calc.js?v=20261218233125';
 
 const ROMAN = ['0', 'I', 'II', 'III'];
 const money = (n) => (Math.round(n || 0)).toLocaleString('fr-FR').replace(/\u202f|\u00a0/g, ' ') + ' $';
@@ -54,11 +54,17 @@ export const FENCE_SLOTS = {
   concrete_fence: { ffuse: 9, fmod: 3, fwire: 1, guess: true },
 };
 // listes libres : toujours un emplacement vide de plus, jusqu'à ce maximum
-// par salle de culture : 6 tables ; améliorations et buissons en liste libre (un emplacement vide de plus)
-const PER_ROOM = { gtable: 6, gupg: 18, gbush: 30 };
+// par salle de culture : 6 tables ; sur chaque table, 1 amélioration de chaque type et 6 buissons
+const TBL_UPG = 3, TBL_BUSH = 6;
+const PER_ROOM = { gtable: 6, gupg: 6 * TBL_UPG, gbush: 6 * TBL_BUSH };
+// améliorations, dans l'ordre des places sur une table : ventilateur, pompe à eau, lampe UV
+const UPGRADES = BASE.filter((b) => b.s === 'grow');
+// table qui porte la place i d'une amélioration ou d'un buisson
+const tableOf = (kind, i) => kind === 'gupg' ? Math.floor(i / TBL_UPG) : kind === 'gbush' ? Math.floor(i / TBL_BUSH) : null;
+const tableHas = (st, t) => st.slots.gtable[t] === 'grow_table';
 const STRUCT_SLOTS = 2; // structures supplémentaires sur la parcelle
 const FURN_TYPES = {
-  bench: { empty: 'Établi de cargaison', accepts: (b) => b.id === 'cargo_workbench' || b.id === 'contraband_workbench' },
+  bench: { empty: 'Établi de cargaison', accepts: (b) => b.id === 'cargo_workbench' },
   first_aid: { empty: 'Premiers secours', accepts: (b) => b.id === 'first_aid' },
   collection: { empty: 'Table de collections', accepts: (b) => b.id === 'collection_table' },
 };
@@ -94,7 +100,9 @@ export function capacity(st, kind, maxCap = false) {
 // objets posés et comptés : ceux dans les emplacements qui existent
 export function slotItems(st) {
   const out = [];
-  for (const kind of Object.keys(SLOT_CATS)) (st.slots[kind] || []).slice(0, capacity(st, kind, true)).forEach((id) => { if (id) out.push(id); });
+  for (const kind of Object.keys(SLOT_CATS)) (st.slots[kind] || []).slice(0, capacity(st, kind, true)).forEach((id, i) => {
+    if (id && (tableOf(kind, i) == null || tableHas(st, tableOf(kind, i)))) out.push(id);
+  });
   return out;
 }
 // place un objet détecté dans le premier emplacement libre (s'il n'y est pas déjà)
@@ -104,7 +112,12 @@ export function placeDetected(st, id, allowSame = false) {
   const arr = st.slots[kind], cap = capacity(st, kind, true) || arr.length + 1;
   if (!allowSame && arr.slice(0, cap).includes(id)) return false;
   const b = BASE_BY_ID.get(id);
-  for (let i = 0; i < cap; i++) if (!arr[i] && slotType(st, kind, i).accepts(b)) { arr[i] = id; return true; }
+  for (let i = 0; i < cap; i++) {
+    if (arr[i] || !slotType(st, kind, i).accepts(b)) continue;
+    const t = tableOf(kind, i);
+    if (t != null && (!tableHas(st, t) || (kind === 'gupg' && UPGRADES[i % TBL_UPG].id !== id))) continue;
+    arr[i] = id; return true;
+  }
   return false;
 }
 // remet chaque meuble dans un emplacement qui l'accepte (après un changement de maison, ou anciennes saisies)
@@ -114,6 +127,20 @@ export function fixSlots(st) {
   arr.forEach((id, i) => { if (id && (i >= cap || !slotType(st, 'furn', i).accepts(BASE_BY_ID.get(id)))) { wrong.push(id); arr[i] = null; } });
   for (const id of wrong) placeDetected(st, id, true);
   while (arr.length && !arr[arr.length - 1]) arr.pop();
+  // une table retirée emporte ses améliorations et ses buissons
+  for (const kind of ['gupg', 'gbush']) {
+    const a = st.slots[kind];
+    a.forEach((id, i) => { if (id && !tableHas(st, tableOf(kind, i))) a[i] = null; });
+    while (a.length && !a[a.length - 1]) a.pop();
+  }
+}
+// anciennes saisies (améliorations et buissons par salle) → répartis sur les tables posées
+export function migrateGrow(st) {
+  if (st.growV === 2) return;
+  const old = [...st.slots.gupg, ...st.slots.gbush].filter(Boolean);
+  st.slots.gupg = []; st.slots.gbush = [];
+  for (const id of old) placeDetected(st, id, true);
+  st.growV = 2;
 }
 
 // icônes des biens : assets/base.webp (robruncalc.com), dans l'ordre de BASE ; le fil barbelé vient de l'arbre
@@ -152,26 +179,34 @@ const section = (st, kind, label, room) => {
   return n ? `<p class="pl-sub">${label || SLOT_CATS[kind].label}</p>
     <div class="sl-grid${COMPACT.has(kind) ? ' compact' : ''}">${Array.from({ length: n }, (_, i) => slot(kind, start + i, st.slots[kind][start + i])).join('')}</div>` : '';
 };
-// améliorations de la salle de culture : un compteur par type plutôt qu'un emplacement par objet
-const UPGRADES = BASE.filter((b) => SLOT_CATS.gupg.accepts(b));
-const upgCount = (st, room, id) => st.slots.gupg.slice(room * PER_ROOM.gupg, (room + 1) * PER_ROOM.gupg).filter((x) => x === id).length;
-const upgCounters = (st, room) => `<p class="pl-sub">Améliorations</p><div class="upg-list">${UPGRADES.map((b) => {
-  const q = upgCount(st, room, b.id);
-  return `<div class="upg${q ? '' : ' none'}"><span class="sl t${b.t} mini">${icon(b.id)}</span>
-    <span class="upg-name">${esc(b.fr)} <small>${money(b.p)} · compté ${money(b.p * ASSET_RATE)}</small></span>
-    <span class="qty"><button type="button" data-upg="${b.id}" data-room="${room}" data-d="-1"${q ? '' : ' disabled'}>−</button><b>${q}</b><button type="button" data-upg="${b.id}" data-room="${room}" data-d="1">+</button></span></div>`;
-}).join('')}</div>`;
-export function changeUpgrade(st, room, id, d) {
-  const per = PER_ROOM.gupg, start = room * per, arr = st.slots.gupg;
-  const counts = Object.fromEntries(UPGRADES.map((b) => [b.id, upgCount(st, room, b.id)]));
-  const total = Object.values(counts).reduce((a, b) => a + b, 0);
-  if (d > 0 && total >= per) return;
-  counts[id] = Math.max(0, counts[id] + d);
-  const block = UPGRADES.flatMap((b) => Array(counts[b.id]).fill(b.id));
-  while (arr.length < start + per) arr.push(null);
-  arr.splice(start, per, ...block, ...Array(per - block.length).fill(null));
-  while (arr.length && arr[arr.length - 1] == null) arr.pop();
+// tables de culture : chaque table a son menu déroulant (améliorations + 6 buissons)
+const openTables = new Set();
+export function toggleTable(t, open) { if (open ?? !openTables.has(t)) openTables.add(t); else openTables.delete(t); }
+export function toggleUpgrade(st, t, k) {
+  const i = t * TBL_UPG + k, arr = st.slots.gupg;
+  if (!tableHas(st, t)) return;
+  while (arr.length <= i) arr.push(null);
+  arr[i] = arr[i] ? null : UPGRADES[k].id;
+  while (arr.length && !arr[arr.length - 1]) arr.pop();
 }
+function growTable(st, t, num) {
+  const id = st.slots.gtable[t], open = id && openTables.has(t);
+  const upg = UPGRADES.map((b, k) => st.slots.gupg[t * TBL_UPG + k] ? b : null);
+  const bushes = Array.from({ length: TBL_BUSH }, (_, j) => st.slots.gbush[t * TBL_BUSH + j]);
+  const nb = bushes.filter(Boolean).length, on = upg.filter(Boolean);
+  const sum = id ? `<b>Table ${num}</b><small>${on.length ? on.map((b) => esc(b.fr)).join(' · ') : 'Aucune amélioration'} — ${nb}/${TBL_BUSH} buissons</small>`
+    : `<b>Table ${num}</b><small>Emplacement libre : clique sur la case pour poser une table</small>`;
+  const body = open ? `<div class="gt-body">
+      <p class="pl-sub">Améliorations <small>(1 de chaque au plus)</small></p>
+      <div class="gt-upgs">${UPGRADES.map((b, k) => `<button type="button" class="gt-upg${upg[k] ? ' on' : ''}" data-gup="${t}:${k}" title="${esc(b.fr)} · ${money(b.p)} (compté ${money(b.p * ASSET_RATE)})">
+        <span class="sl t${b.t} mini">${icon(b.id)}</span><span>${esc(b.fr)}<small>${upg[k] ? 'Posée · ' + money(b.p) : 'Non posée'}</small></span></button>`).join('')}</div>
+      <p class="pl-sub">Buissons <small>(comptés à 100 %)</small></p>
+      <div class="sl-grid">${bushes.map((bid, j) => slot('gbush', t * TBL_BUSH + j, bid)).join('')}</div></div>` : '';
+  return `<div class="gt${open ? ' open' : ''}${id ? '' : ' free'}"><div class="gt-head">${slot('gtable', t, id)}
+      <button type="button" class="gt-sum"${id ? ` data-gt="${t}"` : ' disabled'}>${sum}</button>
+      ${id ? `<button type="button" class="gt-tog" data-gt="${t}" aria-label="Ouvrir ou fermer">${open ? '▴' : '▾'}</button>` : ''}</div>${body}</div>`;
+}
+const growTables = (st, room) => `<p class="pl-sub">Tables de culture</p><div class="gt-list">${Array.from({ length: PER_ROOM.gtable }, (_, k) => growTable(st, room * PER_ROOM.gtable + k, k + 1)).join('')}</div>`;
 const panel = (title, body, note) => `<div class="plan"><h3 class="pl-title">${title}</h3>${body}${note ? `<p class="pl-empty">${note}</p>` : ''}</div>`;
 
 export function renderHouse(st) {
@@ -193,8 +228,8 @@ export function renderHouse(st) {
   const rooms = growRooms(st);
   for (let r = 0; r < rooms; r++) {
     out.push(panel('Salle de culture' + (rooms > 1 ? ' ' + (r + 1) : ''),
-      section(st, 'gtable', null, r) + upgCounters(st, r) + section(st, 'gbush', 'Buissons <small>(comptés à 100 %)</small>', r),
-      `${PER_ROOM.gtable} tables de culture au plus. Améliorations : choisis le nombre avec − et +. Buissons : un nouvel emplacement apparaît à chaque buisson ajouté.`));
+      growTables(st, r),
+      `${PER_ROOM.gtable} tables au plus. Ouvre une table (▾) pour choisir ses améliorations et ses ${TBL_BUSH} buissons.`));
   }
   document.getElementById('plans').innerHTML = out.join('');
 }
