@@ -75,7 +75,7 @@ function buildTree() {
     const list = NODES.filter((n) => n.b === b).sort((a, c) => depth(a.i) - depth(c.i) || a.x - c.x);
     return `<div class="branch"><h3>${esc(br.fr)}</h3><div class="nodes">${list.map((n) =>
       `<button class="node" data-i="${n.i}" title="${esc(n.fr)}${n.j ? ' · demande ' + n.j + ' ans de peine' : ''}">
-        <span class="tier">${ROMAN[n.t]}</span><span class="nm">${esc(n.fr)}</span><span class="pr">${n.c ? money(n.c) : '?'}</span></button>`).join('')}</div></div>`;
+        <span class="tier">${ROMAN[n.t]}</span><span class="nm">${esc(n.fr)}</span><span class="pr">${n.c ? money(n.c) : 'prix ?'}</span></button>`).join('')}</div></div>`;
   }).join('');
 }
 const ancestors = (i, out = new Set()) => { const n = NODES[i]; for (const j of [n.p, ...(n.r || [])]) if (j >= 0 && !out.has(j)) { out.add(j); ancestors(j, out); } return out; };
@@ -202,6 +202,19 @@ function apply(f) {
     case 'house': case 'fence': {
       if (!confirmed(f.type, f.id) || st[f.type] === f.id) return false;
       st[f.type] = f.id; log((f.type === 'house' ? 'Maison : ' : 'Clôture : ') + name(f.id)); return true;
+    }
+    case 'tree': {
+      // une case change d'état quand deux images de suite sont d'accord
+      const learned = new Set(f.learned);
+      let added = 0, removed = 0;
+      for (const i of f.seen) {
+        const v = learned.has(i);
+        if (!confirmed('n' + i, v)) continue;
+        if (v && !st.research.has(i)) { st.research.add(i); added++; }
+        if (!v && st.research.has(i)) { st.research.delete(i); removed++; }
+      }
+      if (added || removed) log(`Arbre de Lenny : ${added ? '+' + added + ' recherche' + (added > 1 ? 's' : '') : ''}${added && removed ? ', ' : ''}${removed ? '−' + removed : ''}`);
+      return added + removed > 0;
     }
     case 'item': {
       if (!confirmed('i', f.id) || st.items[f.id]) return false;

@@ -1,7 +1,7 @@
 // Reconnaît l'écran affiché dans le jeu et en extrait les informations utiles.
-import { ZONES, slotBox, slotTier, looksLikeTree } from './vision.js';
+import { ZONES, slotBox, slotTier, looksLikeTree, findNodes, fitTree } from './vision.js';
 import { read, parseNumber, norm } from './ocr.js';
-import { BASE } from './data.js';
+import { BASE, NODES } from './data.js';
 import { HOUSES, houseByTier, fenceByTier } from './calc.js';
 
 // Meubles et véhicules identifiables par le titre de leur panneau.
@@ -36,7 +36,7 @@ export async function analyze(frame, img) {
   const W = frame.width, H = frame.height;
   const findings = [];
 
-  if (looksLikeTree(img)) return { screen: 'Arbre des livraisons de Lenny', findings };
+  if (looksLikeTree(img)) return analyzeTree(img);
 
   // 1) Panneau de gauche (coffre, meuble, maison, terrain, voiture…)
   const t = norm((await read(frame, W, H, ZONES.panelTitle, 'text')).text);
@@ -89,4 +89,19 @@ export async function analyze(frame, img) {
   }
 
   return { screen: null, findings };
+}
+
+// Arbre de Lenny : on repère les cases, on cale le plan de l'arbre dessus,
+// puis chaque case vue est notée apprise (fond gris clair) ou non.
+let treeSize = 0;
+function analyzeTree(img) {
+  let { nodes, size } = findNodes(img, treeSize || undefined);
+  let fit = fitTree(nodes, NODES);
+  if (!fit && treeSize) { ({ nodes, size } = findNodes(img)); fit = fitTree(nodes, NODES); }
+  treeSize = fit ? size : 0;
+  if (!fit) return { screen: 'Arbre de Lenny (position non reconnue, dézoome un peu)', findings: [] };
+  return {
+    screen: `Arbre de Lenny (${fit.inliers} livraisons visibles)`,
+    findings: [{ type: 'tree', learned: fit.matches.filter((m) => m.done).map((m) => m.node), seen: fit.matches.map((m) => m.node) }],
+  };
 }

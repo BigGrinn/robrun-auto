@@ -1,7 +1,7 @@
 // Simule un partage d'écran : un canvas affiche les captures l'une après l'autre.
 import { createRequire } from 'module';
 const { chromium } = createRequire(process.env.GROOT + '/')('playwright');
-const seq = ['5.webp', '1.webp', '16.webp', '9.webp', '20.webp', '4.webp', '8.webp', '17.png'];
+const seq = process.argv.length > 2 ? process.argv.slice(2) : ['5.webp', '1.webp', '16.webp', '9.webp', '20.webp', '4.webp', '8.webp'];
 const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1280, height: 900 } });
 p.on('pageerror', (e) => console.log('ERR', e.message));
 await p.addInitScript(() => {

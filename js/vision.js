@@ -68,7 +68,7 @@ export function slotTier(img, refBox) {
 // ---------- Arbre des livraisons de Lenny ----------
 
 const LAYOUT_PITCH_X = 64;   // écart horizontal entre deux livraisons (unités carte)
-const LAYOUT_NODE = 52;      // côté d'une case (unités carte)
+const LAYOUT_NODE = 50.6;      // côté d'une case (unités carte), mesuré sur les captures du jeu
 
 // Classe de pixel : 1 = case recherchée (gris clair), 2 = case sombre, 0 = autre.
 function pixClass(r, g, b) {
@@ -153,7 +153,7 @@ export function fitTree(dets, NODES) {
       votes.set(key, (votes.get(key) || 0) + 1);
     }
     // meilleurs décalages candidats
-    const cands = [...votes.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6);
+    const cands = [...votes.entries()].sort((a, b) => b[1] - a[1]).slice(0, 25);
     for (const [key] of cands) {
       let oy = ((key % 100003) + 100003) % 100003; if (oy > 50000) oy -= 100003;
       const ox = Math.round((key - oy) / 100003);
@@ -161,7 +161,7 @@ export function fitTree(dets, NODES) {
       if (!best || r.inliers > best.inliers || (r.inliers === best.inliers && r.err < best.err)) best = { ...r, scale: sc };
     }
   }
-  if (!best || best.inliers < 6 || best.inliers < 0.6 * dets.length) return null;
+  if (!best || best.inliers < 8 || best.inliers < 0.55 * dets.length) return null;
   return best;
 }
 
@@ -193,4 +193,86 @@ function nearest(d, NODES, sc, ox, oy, tol) {
     if (dist < bd) { bd = dist; best = n; }
   }
   return best ? { ...best, dist: bd } : null;
+}
+
+// ---------- Détecteur de cases par coins (plus fiable) ----------
+// Classes : 1 = fond de case clair (appris), 2 = fond de case sombre, 3 = fond de l'arbre.
+export function classMap(img) {
+  const W = img.width, H = img.height, d = img.data, cls = new Uint8Array(W * H);
+  for (let i = 0, k = 0; i < W * H; i++, k += 4) {
+    const r = d[k], g = d[k + 1], b = d[k + 2];
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+    if (mx - mn > 12) continue;
+    if (mx >= 136 && mx <= 174) cls[i] = 1;
+    else if (mx >= 30 && mx <= 52) cls[i] = 2;
+    else if (mx >= 54 && mx <= 92) cls[i] = 3;
+  }
+  return cls;
+}
+
+// Cherche les carrés de côté s : 3 coins intérieurs de même classe (claire ou sombre ;
+// le coin haut-gauche porte le chiffre romain) et le fond de l'arbre juste à l'extérieur.
+export function scanSquares(cls, W, H, s) {
+  const ins = Math.max(3, Math.round(s * 0.12)), out = 2;
+  const hits = [];
+  const at = (x, y) => cls[y * W + x];
+  for (let y = out; y + s + out < H; y++) {
+    for (let x = out; x + s + out < W; x++) {
+      // points intérieurs : coins haut-droit, bas-droit, bas-gauche, et milieux des bords.
+      // Une icône (ex. un fusil en diagonale) peut en couvrir quelques-uns : il en faut 5 sur 7.
+      const h = s >> 1;
+      const pts = [at(x + s - ins, y + ins), at(x + s - ins, y + s - ins), at(x + ins, y + s - ins),
+        at(x + s - ins, y + h), at(x + h, y + s - ins), at(x + h, y + ins), at(x + ins, y + h)];
+      let n1 = 0, n2 = 0;
+      for (const v of pts) { if (v === 1) n1++; else if (v === 2) n2++; }
+      const c = n1 >= 5 ? 1 : n2 >= 5 ? 2 : 0;
+      if (!c) continue;
+      let bg = 0;
+      if (at(x - out, y - out) === 3) bg++;
+      if (at(x + s + out, y - out) === 3) bg++;
+      if (at(x - out, y + s + out) === 3) bg++;
+      if (at(x + s + out, y + s + out) === 3) bg++;
+      if (bg < 3) continue;
+      // à gauche et à droite du carré, on doit sortir de la case (sinon on est à cheval sur deux cases)
+      const my = y + (s >> 1);
+      if (at(x - out, my) === c || at(x + s + out, my) === c) continue;
+      if (at(x - out, y + ins) === c || at(x + s + out, y + s - ins) === c) continue;
+      // le bord de la case doit être net : juste à l'intérieur des coins extérieurs
+      if (at(x + s - 1, y + s - 1) === 3 || at(x + 1, y + s - 1) === 3) continue;
+      hits.push({ x, y, c });
+    }
+  }
+  // regroupe les détections voisines (une case = un groupe)
+  const groups = [];
+  for (const h of hits) {
+    let g = groups.find((g) => Math.abs(g.x - h.x) <= s / 3 && Math.abs(g.y - h.y) <= s / 3 && g.c === h.c);
+    if (!g) groups.push(g = { x: h.x, y: h.y, c: h.c, sx: 0, sy: 0, n: 0 });
+    g.sx += h.x; g.sy += h.y; g.n++;
+  }
+  // deux cases ne peuvent pas se chevaucher : on garde la détection la plus franche
+  const res = groups.map((g) => ({ cx: g.sx / g.n + s / 2, cy: g.sy / g.n + s / 2, size: s, done: g.c === 1, n: g.n }))
+    .sort((a, b) => b.n - a.n);
+  const kept = [];
+  for (const r of res) if (!kept.some((k) => Math.abs(k.cx - r.cx) < 0.8 * s && Math.abs(k.cy - r.cy) < 0.8 * s)) kept.push(r);
+  return kept;
+}
+
+// Taille des cases inconnue (zoom) : on part d'une estimation puis on garde celle
+// qui trouve le plus de cases.
+export function findNodes(img, sizeHint) {
+  const W = img.width, H = img.height, cls = classMap(img);
+  let est = sizeHint;
+  if (!est) {
+    const rough = detectNodes(img).map((d) => d.size).filter((s) => s >= 18).sort((a, b) => a - b);
+    if (rough.length < 4) return { nodes: [], size: 0 };
+    est = rough[Math.floor(rough.length * 0.7)];
+  }
+  let best = { nodes: [], size: 0 };
+  // avec la taille de l'image précédente, on ne cherche qu'autour (plus rapide)
+  for (const f of sizeHint ? [0.97, 1, 1.03] : [0.88, 0.92, 0.96, 1, 1.04, 1.08, 1.12]) {
+    const s = Math.round(est * f);
+    const nodes = scanSquares(cls, W, H, s);
+    if (nodes.length > best.nodes.length) best = { nodes, size: s };
+  }
+  return best;
 }
