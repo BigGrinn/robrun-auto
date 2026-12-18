@@ -30,3 +30,7 @@ OCR : Tesseract.js (Apache-2.0), fichiers dans `vendor/tesseract/`.
 
 - Icônes des livraisons et des biens (`assets/icons.webp`, `assets/base.webp`) : [robruncalc.com](https://robruncalc.com/fr/). Les icônes du fil barbelé et les polaroïds (`assets/cards/`) sont découpés dans des captures du jeu.
 - Images du jeu : ROB RUN © Kefir. Outil de fan non officiel.
+
+## Mise à jour du site
+
+Avant chaque commit, lancer `python3 tools/version.py` : il ajoute un numéro de version aux fichiers chargés par le site, pour que les navigateurs prennent tout de suite la nouvelle version.
