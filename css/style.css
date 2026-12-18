@@ -109,7 +109,8 @@ input[type=text], select { width: 100%; background: var(--bg); color: var(--text
 .tv-tip[hidden] { display: none; }
 
 /* ---------- parcelle et plan de la maison façon jeu ---------- */
-.plans { display: grid; gap: 12px; margin: 8px 0 14px; }
+.plans { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; align-items: start; margin: 8px 0 4px; }
+.pl-sub small { font-weight: 400; color: #a9bdd2; }
 .plan { position: relative; padding: 12px 14px 14px; border-radius: 6px; border: 1px solid #1d3d5e; overflow: hidden;
   background:
     linear-gradient(rgba(255,255,255,.07) 1px, transparent 1px) 0 0 / 22px 22px,
@@ -149,3 +150,10 @@ dialog.picker::backdrop { background: rgba(0,0,0,.6); }
 .pk-txt { display: flex; flex-direction: column; line-height: 1.3; }
 .pk-txt strong { font-size: 14px; } .pk-txt small { font-size: 12px; color: #c9d6e4; }
 .pk-clear { margin: 0 14px 14px; }
+.sl-grid.compact { gap: 5px; }
+.sl-grid.compact .sl { width: 62px; height: 62px; }
+.sl-grid.compact .sl-ic { left: 4px; top: 2px; width: 54px; height: 54px; background-size: 864px auto; background-position: calc(var(--c) * -54px) calc(var(--r) * -54px); }
+.sl-grid.compact .sl.empty .sl-box { left: 17px; top: 9px; width: 28px; height: 28px; border-width: 2px; }
+.sl-grid.compact .sl.empty .sl-box::after { font-size: 16px; }
+.sl-grid.compact .sl-lbl { bottom: 3px; font-size: 9px; }
+.sl-grid.compact .sl-name { font-size: 9px; }

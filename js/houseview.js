@@ -1,104 +1,145 @@
-// Parcelle de terrain et plan de la maison, présentés comme dans le jeu :
-// des emplacements à cliquer, remplis avec l'icône de l'objet sur la couleur de son niveau.
-import { BASE } from './data.js';
+// Parcelle de terrain, plan de la maison, systèmes de sécurité et salle de culture,
+// présentés comme dans le jeu : des emplacements à cliquer, remplis avec l'icône de l'objet
+// sur la couleur de son niveau.
+import { BASE, NODES } from './data.js';
 import { BASE_BY_ID, HOUSES, FENCES, ASSET_RATE } from './calc.js';
 
 const ROMAN = ['0', 'I', 'II', 'III'];
 const money = (n) => (Math.round(n || 0)).toLocaleString('fr-FR').replace(/\u202f|\u00a0/g, ' ') + ' $';
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-// icône = case de l'arbre de Lenny correspondante (assets/icons.webp)
+// icône = case de l'arbre de Lenny correspondante (assets/icons.webp) ; sinon même nom dans l'arbre
 const ICON_NODE = {
   trailer: 34, small_house: 38, mesh_fence: 33, metal_fence: 37, concrete_fence: 44,
   car_garage: 39, large_car_garage: 45, car_lift: 35, workshop: 40, warehouse: 46, grow_room: 121, chem_lab: 122, helipad: 49,
   cargo_workbench: 53, contraband_workbench: 52, collection_table: 56, first_aid: 50, grow_table: 123, lab_table: 124,
   reactor_1: 125, reactor_2: 128, reactor_3: 132,
-  rack_s: 55, rack_m: 63, rack_l: 72, cage_s: 64, cage_m: 73, // cage_l : pas encore d'icône (case cachée sur les captures)
+  rack_s: 55, rack_m: 63, rack_l: 72, cage_s: 64, cage_m: 73, // cage_l : case cachée sur les captures, pas d'icône
   stand_s: 54, stand_m: 62, stand_l: 71, safe_s: 61, safe_m: 70, safe_l: 76,
+  fuse_1: 36, fuse_2: 41, fuse_3: 47, alarm_location: 43, alarm_owner: 42, alarm_clan: 48,
+  barbed_wire_1: 171, barbed_wire_2: 172, fan: 126, water_pump: 131, uv_lamp: 136,
 };
+const norm = (s) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+for (const b of BASE) if (!(b.id in ICON_NODE)) {
+  const n = NODES.find((x) => norm(x.fr) === norm(b.fr));
+  if (n) ICON_NODE[b.id] = n.i;
+}
 
-// Catégories d'emplacements et ce qu'on peut y poser
+// Catégories d'emplacements : ce qu'on peut y poser
 export const SLOT_CATS = {
-  furn: { label: 'Mobilier', accepts: (b) => b.s === 'work' },
-  cont: { label: 'Conteneurs', accepts: (b) => /^(safe|cage|stand)_/.test(b.id) },
-  rack: { label: 'Rayonnages', accepts: (b) => /^rack_/.test(b.id) },
-  struct: { label: 'Structures supplémentaires', accepts: (b) => b.s === 'build' },
+  furn: { label: 'Mobilier', empty: 'Meuble', accepts: (b) => b.s === 'work' },
+  cont: { label: 'Conteneurs', empty: 'Conteneur', accepts: (b) => /^(safe|cage|stand)_/.test(b.id) },
+  rack: { label: 'Rayonnages', empty: 'Rayonnage', accepts: (b) => /^rack_/.test(b.id) },
+  struct: { label: 'Structures supplémentaires', empty: 'Structure', accepts: (b) => b.s === 'build' },
+  hfuse: { label: 'Amélioration de la défense', empty: 'Fusible', accepts: (b) => b.s === 'fuse' },
+  hmod: { label: 'Modules spéciaux', empty: 'Alarme', accepts: (b) => b.s === 'alarm' },
+  ffuse: { label: 'Amélioration de la défense', empty: 'Fusible', accepts: (b) => b.s === 'fuse' },
+  fmod: { label: 'Modules spéciaux', empty: 'Alarme', accepts: (b) => b.s === 'alarm' },
+  fwire: { label: 'Fil barbelé', empty: 'Barbelé', accepts: (b) => b.s === 'wire' },
+  gtable: { label: 'Tables de culture', empty: 'Table', accepts: (b) => b.id === 'grow_table' },
+  gupg: { label: 'Améliorations', empty: 'Amélioration', accepts: (b) => b.s === 'grow' },
+  gbush: { label: 'Buissons', empty: 'Buisson', accepts: (b) => b.s === 'bush' },
 };
-// Nombre d'emplacements par maison (relevé en jeu ; manoir à confirmer)
+// Emplacements par maison et par clôture (relevés en jeu ; « guess » = à confirmer)
 export const HOUSE_SLOTS = {
-  trailer: { furn: 2, cont: 2, rack: 1 },
-  small_house: { furn: 4, cont: 7, rack: 2 },
-  mansion: { furn: 6, cont: 7, rack: 5, guess: true },
+  trailer: { furn: 2, cont: 2, rack: 1, hfuse: 9, hmod: 3 },
+  small_house: { furn: 4, cont: 7, rack: 2, hfuse: 27, hmod: 3 },
+  mansion: { furn: 6, cont: 7, rack: 5, hfuse: 42, hmod: 3, guess: true },
 };
-const STRUCT_MAX = 6;
+export const FENCE_SLOTS = {
+  farm_fence: { ffuse: 1, fmod: 3, fwire: 1, guess: true },
+  mesh_fence: { ffuse: 3, fmod: 3, fwire: 1 },
+  metal_fence: { ffuse: 6, fmod: 3, fwire: 1, guess: true },
+  concrete_fence: { ffuse: 9, fmod: 3, fwire: 1, guess: true },
+};
+// listes libres : toujours un emplacement vide de plus, jusqu'à ce maximum
+const OPEN_MAX = { struct: 6, gtable: 12, gupg: 36, gbush: 60 };
+const FENCE_KINDS = new Set(['ffuse', 'fmod', 'fwire']);
+const GROW_KINDS = new Set(['gtable', 'gupg', 'gbush']);
+const COMPACT = new Set(['hfuse', 'ffuse', 'hmod', 'fmod']);
+const DEFAULT_KIND = { fuse: 'hfuse', alarm: 'hmod' };
+const hasGrowRoom = (st) => st.slots.struct.includes('grow_room');
 
 export function slotCat(id) {
   const b = BASE_BY_ID.get(id);
   if (!b) return null;
+  if (DEFAULT_KIND[b.s]) return DEFAULT_KIND[b.s];
   for (const [k, c] of Object.entries(SLOT_CATS)) if (c.accepts(b)) return k;
   return null;
 }
-export const emptySlots = () => ({ furn: [], cont: [], rack: [], struct: [] });
-export function capacity(st, cat) {
-  if (cat === 'struct') return Math.min(STRUCT_MAX, st.slots.struct.filter(Boolean).length + 1);
-  return st.house ? HOUSE_SLOTS[st.house]?.[cat] ?? 0 : 0;
+export const emptySlots = () => Object.fromEntries(Object.keys(SLOT_CATS).map((k) => [k, []]));
+
+// nombre d'emplacements affichés ; maxCap = nombre qui compte dans le calcul
+export function capacity(st, kind, maxCap = false) {
+  if (kind in OPEN_MAX) {
+    if (GROW_KINDS.has(kind) && !hasGrowRoom(st)) return 0;
+    return maxCap ? OPEN_MAX[kind] : Math.min(OPEN_MAX[kind], st.slots[kind].filter(Boolean).length + 1);
+  }
+  if (FENCE_KINDS.has(kind)) return st.fence ? FENCE_SLOTS[st.fence]?.[kind] ?? 0 : 0;
+  return st.house ? HOUSE_SLOTS[st.house]?.[kind] ?? 0 : 0;
 }
-// objets comptés : ceux dans les emplacements disponibles
+// objets posés et comptés : ceux dans les emplacements qui existent
 export function slotItems(st) {
   const out = [];
-  for (const cat of Object.keys(SLOT_CATS)) {
-    const cap = cat === 'struct' ? STRUCT_MAX : capacity(st, cat);
-    st.slots[cat].slice(0, cap).forEach((id) => { if (id) out.push(id); });
-  }
+  for (const kind of Object.keys(SLOT_CATS)) (st.slots[kind] || []).slice(0, capacity(st, kind, true)).forEach((id) => { if (id) out.push(id); });
   return out;
 }
 // place un objet détecté dans le premier emplacement libre (s'il n'y est pas déjà)
 export function placeDetected(st, id) {
-  const cat = slotCat(id);
-  if (!cat) return false;
-  const arr = st.slots[cat], cap = cat === 'struct' ? STRUCT_MAX : capacity(st, cat) || arr.length + 1;
+  const kind = slotCat(id);
+  if (!kind) return false;
+  const arr = st.slots[kind], cap = capacity(st, kind, true) || arr.length + 1;
   if (arr.slice(0, cap).includes(id)) return false;
   for (let i = 0; i < cap; i++) if (!arr[i]) { arr[i] = id; return true; }
   return false;
 }
 
-function icon(id, big) {
+function icon(id) {
   const n = ICON_NODE[id];
   if (n == null) {
     const b = BASE_BY_ID.get(id);
-    return `<span class="sl-txt${big ? ' big' : ''}">${esc((b?.fr || '?').split(' ').map((w) => w[0]).join('').slice(0, 3))}</span>`;
+    return `<span class="sl-txt">${esc((b?.fr || '?').split(' ').filter((w) => w.length > 2 || /^[A-Z]/.test(w)).map((w) => w[0].toUpperCase()).join('').slice(0, 3))}</span>`;
   }
   return `<i class="sl-ic" style="--c:${n % 16};--r:${Math.floor(n / 16)}"></i>`;
 }
-// silhouettes des emplacements vides
-const EMPTY = { house: 'Maison', fence: 'Clôture', furn: 'Meuble', cont: 'Conteneur', rack: 'Rayonnage', struct: 'Structure' };
+// nom court sous l'icône : « Fusible électronique (protection 3) » → « Protection 3 »
+const short = (b) => { const m = b.fr.match(/\(([^)]+)\)/); return m ? m[1][0].toUpperCase() + m[1].slice(1) : b.fr; };
+const EMPTY = { house: 'Maison', fence: 'Clôture' };
 
 function slot(kind, index, id) {
   const b = id ? BASE_BY_ID.get(id) : null;
   if (!b) return `<button type="button" class="sl empty" data-slot="${kind}" data-n="${index}" title="Emplacement libre : clique pour choisir">
-      <span class="sl-box"></span><span class="sl-lbl">${EMPTY[kind]}</span></button>`;
-  return `<button type="button" class="sl t${b.t}" data-slot="${kind}" data-n="${index}" title="${esc(b.fr)} · ${money(b.p)} (compté ${money(b.p * ASSET_RATE)})">
-      ${icon(id)}<b class="sl-rn">${ROMAN[b.t]}</b><span class="sl-name">${esc(b.fr)}</span></button>`;
+      <span class="sl-box"></span><span class="sl-lbl">${EMPTY[kind] || SLOT_CATS[kind].empty}</span></button>`;
+  const full = b.s === 'bush' ? 'compté à 100 %' : 'compté ' + money(b.p * ASSET_RATE);
+  return `<button type="button" class="sl t${b.t}" data-slot="${kind}" data-n="${index}" title="${esc(b.fr)} · ${money(b.p)} (${full})">
+      ${icon(id)}<b class="sl-rn">${ROMAN[b.t]}</b><span class="sl-name">${esc(short(b))}</span></button>`;
 }
+const section = (st, kind, label) => {
+  const n = capacity(st, kind);
+  return n ? `<p class="pl-sub">${label || SLOT_CATS[kind].label}</p>
+    <div class="sl-grid${COMPACT.has(kind) ? ' compact' : ''}">${Array.from({ length: n }, (_, i) => slot(kind, i, st.slots[kind][i])).join('')}</div>` : '';
+};
+const panel = (title, body, note) => `<div class="plan"><h3 class="pl-title">${title}</h3>${body}${note ? `<p class="pl-empty">${note}</p>` : ''}</div>`;
 
 export function renderHouse(st) {
-  const plot = document.getElementById('plot'), plan = document.getElementById('housePlan');
-  plot.innerHTML = `<h3 class="pl-title">Parcelle de terrain</h3>
-    <p class="pl-sub">Structures de base</p>
-    <div class="sl-grid">${slot('house', 0, st.house)}${slot('fence', 0, st.fence)}</div>
-    <p class="pl-sub">Structures supplémentaires</p>
-    <div class="sl-grid">${Array.from({ length: capacity(st, 'struct') }, (_, i) => slot('struct', i, st.slots.struct[i])).join('')}</div>`;
-
-  const house = st.house ? BASE_BY_ID.get(st.house) : null;
-  if (!house) {
-    plan.innerHTML = `<h3 class="pl-title">Plan de la maison</h3><p class="pl-empty">Choisis d'abord ta maison dans la parcelle.</p>`;
-    return;
+  const house = st.house ? BASE_BY_ID.get(st.house) : null, fence = st.fence ? BASE_BY_ID.get(st.fence) : null;
+  const out = [];
+  out.push(panel('Parcelle de terrain', `<p class="pl-sub">Structures de base</p>
+    <div class="sl-grid">${slot('house', 0, st.house)}${slot('fence', 0, st.fence)}</div>${section(st, 'struct')}`));
+  if (house) {
+    const g = HOUSE_SLOTS[st.house].guess ? 'Nombre d\'emplacements du manoir à confirmer.' : '';
+    out.push(panel(`Plan de la maison [${esc(house.fr)}]`, section(st, 'furn') + section(st, 'cont') + section(st, 'rack'), g));
+    out.push(panel(`Système de sécurité [${esc(house.fr)}]`, section(st, 'hfuse') + section(st, 'hmod'), g));
+  } else out.push(panel('Plan de la maison', '', 'Choisis d\'abord ta maison dans la parcelle.'));
+  if (fence) {
+    out.push(panel(`Système de sécurité [${esc(fence.fr)}]`, section(st, 'ffuse') + section(st, 'fmod') + section(st, 'fwire'),
+      FENCE_SLOTS[st.fence]?.guess ? 'Nombre d\'emplacements de cette clôture à confirmer.' : ''));
   }
-  const info = HOUSE_SLOTS[st.house];
-  plan.innerHTML = `<h3 class="pl-title">Plan de la maison [${esc(house.fr)}]</h3>
-    ${['furn', 'cont', 'rack'].map((cat) => `<p class="pl-sub">${SLOT_CATS[cat].label}</p>
-      <div class="sl-grid">${Array.from({ length: info[cat] }, (_, i) => slot(cat, i, st.slots[cat][i])).join('')}</div>`).join('')}
-    ${info.guess ? '<p class="pl-empty">Nombre d\'emplacements du manoir à confirmer.</p>' : ''}`;
+  if (hasGrowRoom(st)) {
+    out.push(panel('Salle de culture', section(st, 'gtable') + section(st, 'gupg') + section(st, 'gbush', 'Buissons <small>(comptés à 100 %)</small>'),
+      'Un nouvel emplacement apparaît à chaque objet ajouté.'));
+  }
+  document.getElementById('plans').innerHTML = out.join('');
 }
 
 // ---------- fenêtre de choix ----------
@@ -109,10 +150,9 @@ export function initPicker(cb) {
   dlg.className = 'picker';
   document.body.appendChild(dlg);
   dlg.addEventListener('click', (e) => {
-    if (e.target === dlg) { dlg.close(); return; }
+    if (e.target === dlg || e.target.closest('.pk-close')) { dlg.close(); return; }
     const opt = e.target.closest('[data-pick]');
     if (opt) { onPick(dlg.dataset.kind, +dlg.dataset.n, opt.dataset.pick || null); dlg.close(); }
-    if (e.target.closest('.pk-close')) dlg.close();
   });
 }
 export function openPicker(kind, n, current) {
@@ -121,8 +161,10 @@ export function openPicker(kind, n, current) {
   dlg.dataset.kind = kind; dlg.dataset.n = n;
   dlg.innerHTML = `<div class="pk-head"><h3>${title}</h3><button type="button" class="pk-close" aria-label="Fermer">✕</button></div>
     <div class="pk-grid">${list.map((b) => `<button type="button" class="pk-opt${b.id === current ? ' cur' : ''}" data-pick="${b.id}">
-        <span class="sl t${b.t}">${icon(b.id, true)}<b class="sl-rn">${ROMAN[b.t]}</b></span>
-        <span class="pk-txt"><strong>${esc(b.fr)}</strong><small>Prix d'achat ${b.p ? money(b.p) : 'inconnu'}</small><small>Compté : ${b.p ? money(b.p * ASSET_RATE) : '—'}</small></span>
+        <span class="sl t${b.t}">${icon(b.id)}<b class="sl-rn">${ROMAN[b.t]}</b></span>
+        <span class="pk-txt"><strong>${esc(b.fr)}${b.s === 'bush' ? ' ' + ROMAN[b.t] : ''}</strong>
+          <small>${b.s === 'bush' ? 'Valeur' : 'Prix d\'achat'} ${b.p ? money(b.p) : 'inconnu'}</small>
+          <small>Compté : ${!b.p ? '—' : b.s === 'bush' ? money(b.p) + ' (100 %)' : money(b.p * ASSET_RATE)}</small></span>
       </button>`).join('')}</div>
     ${current ? '<button type="button" class="btn ghost pk-clear" data-pick="">Vider l\'emplacement</button>' : ''}`;
   dlg.showModal();

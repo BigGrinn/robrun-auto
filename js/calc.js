@@ -19,15 +19,16 @@ export function compute(st) {
   const money = (st.houseCash != null ? st.houseCash : containers)
     + (st.bank || 0) + (st.launderStock || 0) + (st.extraMoney || 0);
   const research = [...st.research].reduce((a, i) => a + (NODES[i]?.c || 0), 0);
-  const goods = st.extraGoods || 0; // buissons, cargaisons (100 %)
 
   let assets = 0; // prix d'achat
   const add = (id, q = 1) => { const b = BASE_BY_ID.get(id); if (b && b.p) assets += b.p * q; };
   if (st.house) add(st.house);
   if (st.fence) add(st.fence);
   for (const [id, q] of Object.entries(st.items)) add(id, q);
-  if (st.slots) for (const id of slotItems(st)) add(id);
+  let bushes = 0; // buissons posés : comptés à 100 %
+  if (st.slots) for (const id of slotItems(st)) { const b = BASE_BY_ID.get(id); if (b?.s === 'bush') bushes += b.p || 0; else add(id); }
   assets += st.extraAssets || 0;
+  const goods = (st.extraGoods || 0) + bushes; // buissons, cargaisons (100 %)
 
   const counted = money + research + goods + Math.floor(assets * ASSET_RATE);
   const raw = Math.floor(counted / YEAR_COST);

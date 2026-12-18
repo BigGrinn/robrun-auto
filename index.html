@@ -56,15 +56,13 @@
       <label class="field"><span>Argent blanchi (compte bancaire)</span><input id="bank" type="text" inputmode="numeric"></label>
       <label class="field"><span>Bureau de blanchiment (espèces stockées)</span><input id="launderStock" type="text" inputmode="numeric"></label>
       <label class="field"><span>Autre argent</span><input id="extraMoney" type="text" inputmode="numeric"></label>
-      <label class="field"><span>Buissons et cargaisons</span><input id="extraGoods" type="text" inputmode="numeric"></label>
+      <label class="field"><span>Cargaisons et autres buissons</span><input id="extraGoods" type="text" inputmode="numeric"></label>
       <p class="sum">Total : <strong id="sumMoney">0 $</strong></p>
     </section>
 
     <section class="card">
       <h2>Biens <small>comptés à 40 % du prix d'achat</small></h2>
-      <p class="muted small">Clique sur un emplacement pour choisir ce que tu y as posé. Pendant le partage, ouvrir ta parcelle ou un meuble en jeu les remplit tout seul.</p>
-      <div class="plans"><div id="plot" class="plan"></div><div id="housePlan" class="plan"></div></div>
-      <h3 class="others">Autres biens <small class="muted">véhicules, améliorations, fusibles…</small></h3>
+      <p class="muted small">Ce que tu as posé chez toi se choisit dans « Ta base », plus bas. Ici : véhicules, améliorations de voiture et de meubles, titres de terrain.</p>
       <div id="items"></div>
       <details class="more">
         <summary>Ajouter un bien à la main</summary>
@@ -80,6 +78,12 @@
       <label class="check"><input id="lenny" type="checkbox"> Dette de Lenny payée (1 000 000 $ en argent propre) : +10 ans</label>
     </section>
   </div>
+
+  <section class="card">
+    <h2>Ta base <small>biens à 40 % du prix d'achat, buissons à 100 %</small></h2>
+    <p class="muted small">Clique sur un emplacement pour choisir ce que tu y as posé, comme dans le jeu. Pendant le partage, ouvrir ta parcelle ou un meuble en jeu les remplit tout seul. Les systèmes de sécurité apparaissent quand la maison ou la clôture est choisie, la salle de culture quand elle est posée dans la parcelle.</p>
+    <div id="plans" class="plans"></div>
+  </section>
 
   <section class="card">
     <h2>Recherches de Lenny <small>comptées à 100 %</small> <span class="sum-inline">Total : <strong id="sumResearch">0 $</strong></span></h2>
