@@ -1,8 +1,8 @@
 // Parcelle de terrain, plan de la maison, systèmes de sécurité et salle de culture,
 // présentés comme dans le jeu : des emplacements à cliquer, remplis avec l'icône de l'objet
 // sur la couleur de son niveau.
-import { BASE, NODES } from './data.js?v=20261218234557';
-import { BASE_BY_ID, HOUSES, FENCES, ASSET_RATE } from './calc.js?v=20261218234557';
+import { BASE, NODES } from './data.js?v=20261218234819';
+import { BASE_BY_ID, HOUSES, FENCES, ASSET_RATE } from './calc.js?v=20261218234819';
 
 const ROMAN = ['0', 'I', 'II', 'III'];
 const money = (n) => (Math.round(n || 0)).toLocaleString('fr-FR').replace(/\u202f|\u00a0/g, ' ') + ' $';
@@ -72,6 +72,7 @@ const FURN_TYPES = {
 };
 // type d'un emplacement précis (le mobilier dépend de la maison et de la place)
 function slotType(st, kind, n) {
+  if (kind === 'ctune' && TUNE_TYPES[n]) return TUNE_SLOT[n];
   const spec = kind === 'furn' && st.house ? HOUSE_SLOTS[st.house]?.furn : null;
   return Array.isArray(spec) && FURN_TYPES[spec[n]] ? FURN_TYPES[spec[n]] : SLOT_CATS[kind];
 }
@@ -214,29 +215,13 @@ const tuneKey = (b) => b.id.replace(/_\d$/, '');
 export const TUNE_TYPES = [...new Set(BASE.filter((b) => b.s === 'tune').map(tuneKey))]
   .map((k) => BASE.filter((b) => b.s === 'tune' && tuneKey(b) === k).sort((a, b) => a.t - b.t));
 export const tuneType = (id) => TUNE_TYPES.findIndex((list) => list.some((b) => b.id === id));
-let carOpen = false;
-export function toggleCar(open) { carOpen = open ?? !carOpen; }
+const tuneName = (list) => (list.length > 1 ? list[0].fr.replace(/\s+(amélioré|haute performance|renforcée?|spacieux)$/i, '') : list[0].fr).replace(/ \(voiture\)$/, '');
+const TUNE_SLOT = TUNE_TYPES.map((list) => ({ empty: tuneName(list), accepts: (b) => list.includes(b) }));
 export function setTune(st, k, id) {
   const arr = st.slots.ctune;
   while (arr.length <= k) arr.push(null);
   arr[k] = arr[k] === id ? null : id || null;
   while (arr.length && !arr[arr.length - 1]) arr.pop();
-}
-function carBlock(st) {
-  const id = st.slots.car[0], open = id && carOpen;
-  const on = TUNE_TYPES.map((_, k) => st.slots.ctune[k]).filter(Boolean).map((x) => BASE_BY_ID.get(x));
-  const sum = id ? `<b>${esc(BASE_BY_ID.get(id).fr)}</b><small>${on.length ? on.length + ' amélioration' + (on.length > 1 ? 's' : '') + ' · ' + money(on.reduce((a, b) => a + b.p, 0)) : 'Aucune amélioration'}</small>`
-    : '<b>Voiture</b><small>Place libre : clique sur la case pour garer ta voiture</small>';
-  const body = open ? `<div class="gt-body"><p class="pl-sub">Améliorations <small>(une de chaque type)</small></p><div class="ct-list">${TUNE_TYPES.map((list, k) => {
-    const cur = st.slots.ctune[k];
-    const name = list[0].fr.replace(/\s+(amélioré|haute performance|renforcée?|spacieux)$/i, '');
-    return `<div class="ct-row"><span class="ct-name">${esc((list.length > 1 ? name : list[0].fr).replace(/ \(voiture\)$/, ''))}</span><span class="ct-tiers">${list.map((b) =>
-      `<button type="button" class="ct-t t${b.t}${cur === b.id ? ' on' : ''}" data-ctune="${k}:${b.id}" title="${esc(b.fr)} · ${money(b.p)} (compté ${money(b.p * ASSET_RATE)})">${ROMAN[b.t]}</button>`).join('')}</span>
-      <small class="ct-price">${cur ? money(BASE_BY_ID.get(cur).p) : '—'}</small></div>`;
-  }).join('')}</div></div>` : '';
-  return `<p class="pl-sub">Véhicule</p><div class="gt-list"><div class="gt${open ? ' open' : ''}${id ? '' : ' free'}"><div class="gt-head">${slot('car', 0, id)}
-    <button type="button" class="gt-sum"${id ? ' data-ct="1"' : ' disabled'}>${sum}</button>
-    ${id ? `<button type="button" class="gt-tog" data-ct="1" aria-label="Ouvrir ou fermer">${open ? '▴' : '▾'}</button>` : ''}</div>${body}</div></div>`;
 }
 const growTables = (st, room) => `<p class="pl-sub">Tables de culture</p><div class="gt-list">${Array.from({ length: PER_ROOM.gtable }, (_, k) => growTable(st, room * PER_ROOM.gtable + k, k + 1)).join('')}</div>`;
 const panel = (title, body, note) => `<div class="plan"><h3 class="pl-title">${title}</h3>${body}${note ? `<p class="pl-empty">${note}</p>` : ''}</div>`;
@@ -250,7 +235,11 @@ export function renderHouse(st) {
     <div class="sl-grid">${slot('house', 0, st.house)}${slot('fence', 0, st.fence)}</div>${section(st, 'struct')}`));
   if (house) {
     const g = '';
-    out.push(panel(`Plan de la maison [${esc(house.fr)}]`, section(st, 'furn') + section(st, 'cont') + section(st, 'rack') + carBlock(st), g));
+    out.push(panel(`Plan de la maison [${esc(house.fr)}]`, section(st, 'furn') + section(st, 'cont') + section(st, 'rack'), g));
+    const car = st.slots.car[0] ? BASE_BY_ID.get(st.slots.car[0]) : null;
+    out.push(panel(`Véhicule${car ? ` [${esc(car.fr)}]` : ''}`, `<p class="pl-sub">Voiture</p><div class="sl-grid">${slot('car', 0, st.slots.car[0])}</div>`
+      + (car ? section(st, 'ctune', 'Améliorations <small>(une de chaque type)</small>') : ''),
+      car ? '' : 'Clique sur la place pour garer ta voiture, puis choisis ses améliorations.'));
     out.push(panel(`Système de sécurité [${esc(house.fr)}]`, section(st, 'hfuse') + section(st, 'hmod'), g));
   } else out.push(panel('Plan de la maison', '', 'Choisis d\'abord ta maison dans la parcelle.'));
   if (fence) {
@@ -288,7 +277,7 @@ const OTHER_GROUPS = [
 export function openPicker(kind, n, current) {
   const groups = kind === 'other' ? OTHER_GROUPS.map(([label, f]) => [label, BASE.filter((b) => b.p && !slotCat(b.id) && b.s !== 'house' && b.s !== 'fence' && f(b))])
     : [['', kind === 'house' ? BASE.filter((b) => b.s === 'house') : kind === 'fence' ? FENCES : BASE.filter((b) => !b.leak && slotType(curSt, kind, n).accepts(b))]];
-  const title = kind === 'house' ? 'Maison' : kind === 'fence' ? 'Clôture' : kind === 'other' ? 'Ajouter un bien' : kind === 'furn' ? 'Mobilier : ' + slotType(curSt, kind, n).empty.toLowerCase() : SLOT_CATS[kind].label;
+  const title = kind === 'house' ? 'Maison' : kind === 'fence' ? 'Clôture' : kind === 'other' ? 'Ajouter un bien' : kind === 'furn' ? 'Mobilier : ' + slotType(curSt, kind, n).empty.toLowerCase() : kind === 'ctune' ? 'Amélioration : ' + slotType(curSt, kind, n).empty.toLowerCase() : SLOT_CATS[kind].label;
   dlg.dataset.kind = kind; dlg.dataset.n = n;
   dlg.innerHTML = `<div class="pk-head"><h3>${title}</h3><button type="button" class="pk-close" aria-label="Fermer">✕</button></div>
     ${groups.map(([label, list]) => `${label ? `<p class="pk-group">${label}</p>` : ''}<div class="pk-grid">${list.map((b) => `<button type="button" class="pk-opt${b.id === current ? ' cur' : ''}${b.leak ? ' soon' : ''}"${b.leak ? ' disabled title="Pas encore dans le jeu"' : ` data-pick="${b.id}"`}>${b.leak ? '<span class="pk-soon">SOON</span>' : ''}

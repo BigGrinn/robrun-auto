@@ -8,14 +8,15 @@ const state = () => p.evaluate(() => { const o = JSON.parse(localStorage.getItem
 await p.evaluate(() => localStorage.setItem('rrauto:v1', JSON.stringify({ house: 'trailer', items: { royal_e: 1, ecu_2: 1, ecu_3: 1, trunk_1: 1 } })));
 await p.reload(); await p.waitForTimeout(500);
 console.log('migré', await state(), '| prix', await p.textContent('#sumAssets'));
-await p.click('.gt-tog[data-ct]');
-console.log('types :', await p.$$eval('.ct-name', (e) => e.map((x) => x.textContent).join(' | ')));
-await p.click('[data-ctune="1:turbo_2"]');   // kit turbo III
-await p.click('[data-ctune="0:ecu_1"]');     // calculateur : passe de II à I
-await p.click('[data-ctune="5:trunk_1"]');   // re-clic : retire les sacs de coffre
+console.log('panneaux :', await p.$$eval('.pl-title', (e) => e.map((x) => x.textContent).join(' | ')));
+console.log('emplacements :', await p.$$eval('[data-slot="ctune"] .sl-lbl, [data-slot="ctune"] .sl-name', (e) => e.map((x) => x.textContent).join(' | ')));
+const pick = async (n, id) => { await p.click(`[data-slot="ctune"][data-n="${n}"]`); await p.click(`.picker [data-pick="${id}"]`); };
+await p.click('[data-slot="ctune"][data-n="1"]');
+console.log('choix kit turbo :', await p.$$eval('.picker [data-pick]', (e) => e.map((x) => x.dataset.pick).filter(Boolean).join(',')), '|', await p.textContent('.picker h3'));
+await p.click('.picker [data-pick="turbo_2"]');
+await pick(0, 'ecu_1');
 console.log('après', await state(), '| prix', await p.textContent('#sumAssets'));
-const plans = await p.$$('.plan'); await plans[1].screenshot({ path: process.argv[2] + '/tune.png' });
-// retirer la voiture : les améliorations ne comptent plus
+const plans = await p.$$('.plan'); await plans[2].screenshot({ path: process.argv[2] + '/tune.png' });
 await p.click('[data-slot="car"][data-n="0"]'); await p.click('.picker [data-pick=""]');
-console.log('sans voiture | prix', await p.textContent('#sumAssets'));
+console.log('sans voiture | prix', await p.textContent('#sumAssets'), '| emplacements visibles', await p.$$eval('[data-slot="ctune"]', (e) => e.length));
 await b.close();
