@@ -182,7 +182,7 @@ function scoreFit(dets, NODES, sc, ox, oy, tol) {
   let err = 0;
   for (const d of dets) {
     const m = nearest(d, NODES, sc, ox, oy, tol);
-    if (m && !used.has(m.i)) { used.add(m.i); matches.push({ node: m.i, done: d.done }); err += m.dist; }
+    if (m && !used.has(m.i)) { used.add(m.i); matches.push({ node: m.i, done: d.done, cx: d.cx, cy: d.cy, size: d.size }); err += m.dist; }
   }
   return { matches, inliers: matches.length, err, ox, oy };
 }

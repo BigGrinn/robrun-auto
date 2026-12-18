@@ -2,6 +2,7 @@ import { NODES, BASE, BRANCHES } from './data.js';
 import { compute, BASE_BY_ID, HOUSES, FENCES } from './calc.js';
 import { analyze } from './detect.js';
 import { initOcr } from './ocr.js';
+import { mountTree, updateTree } from './treeview.js';
 
 const $ = (id) => document.getElementById(id);
 const KEY = 'rrauto:v1';
@@ -59,7 +60,7 @@ function render() {
       <span class="qty"><button data-q="${id}" data-d="-1">−</button><b>${q}</b><button data-q="${id}" data-d="1">+</button></span></div>` : '';
   }).join('');
 
-  for (const el of document.querySelectorAll('.node')) el.classList.toggle('on', st.research.has(+el.dataset.i));
+  updateTree(st);
   save();
 }
 
@@ -72,14 +73,10 @@ function fillSelects() {
     `<optgroup label="${label}">${BASE.filter((b) => b.g === g && b.s !== 'house' && b.s !== 'fence' && b.p).map(opt).join('')}</optgroup>`).join('');
 }
 
-function buildTree() {
-  const depth = (i) => { let d = 0; while (NODES[i].p >= 0) { i = NODES[i].p; d++; } return d; };
-  $('tree').innerHTML = BRANCHES.map((br, b) => {
-    const list = NODES.filter((n) => n.b === b).sort((a, c) => depth(a.i) - depth(c.i) || a.x - c.x);
-    return `<div class="branch"><h3>${esc(br.fr)}</h3><div class="nodes">${list.map((n) =>
-      `<button class="node" data-i="${n.i}" title="${esc(n.fr)}${n.j ? ' · demande ' + n.j + ' ans de peine' : ''}">
-        <span class="tier">${ROMAN[n.t]}</span><span class="nm">${esc(n.fr)}</span><span class="pr">${n.c ? money(n.c) : 'prix ?'}</span></button>`).join('')}</div></div>`;
-  }).join('');
+function toggleResearch(i) {
+  if (st.research.has(i)) for (const j of descendants(i)) st.research.delete(j);
+  else { st.research.add(i); for (const j of ancestors(i)) st.research.add(j); }
+  render();
 }
 const ancestors = (i, out = new Set()) => { const n = NODES[i]; for (const j of [n.p, ...(n.r || [])]) if (j >= 0 && !out.has(j)) { out.add(j); ancestors(j, out); } return out; };
 const descendants = (i) => { const out = new Set([i]); let grew = true; while (grew) { grew = false; for (const n of NODES) if (!out.has(n.i) && (out.has(n.p) || (n.r || []).some((j) => out.has(j)))) { out.add(n.i); grew = true; } } return out; };
@@ -101,13 +98,6 @@ function bindUi() {
     if (del) { st.containers.splice(+del.dataset.del, 1); render(); return; }
     const q = e.target.closest('[data-q]');
     if (q) { const id = q.dataset.q; st.items[id] = (st.items[id] || 0) + +q.dataset.d; if (st.items[id] <= 0) delete st.items[id]; render(); return; }
-    const node = e.target.closest('.node');
-    if (node) {
-      const i = +node.dataset.i;
-      if (st.research.has(i)) for (const j of descendants(i)) st.research.delete(j);
-      else { st.research.add(i); for (const j of ancestors(i)) st.research.add(j); }
-      render();
-    }
   });
   $('reset').addEventListener('click', () => { if (confirm('Tout effacer ?')) { st = blank(); render(); } });
   $('share').addEventListener('click', toggleShare);
@@ -230,7 +220,7 @@ function apply(f) {
 
 // ---------- démarrage ----------
 fillSelects();
-buildTree();
+mountTree($('tree'), toggleResearch);
 bindUi();
 render();
 if (!navigator.mediaDevices?.getDisplayMedia) {
