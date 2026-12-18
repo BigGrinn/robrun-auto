@@ -1,9 +1,9 @@
 import { NODES, BASE, BRANCHES } from './data.js';
-import { compute, BASE_BY_ID, HOUSES, FENCES } from './calc.js';
+import { compute, BASE_BY_ID } from './calc.js';
 import { analyze } from './detect.js';
 import { initOcr } from './ocr.js';
 import { mountTree, updateTree } from './treeview.js';
-import { renderHouse, initPicker, openPicker, emptySlots, slotCat, placeDetected } from './houseview.js';
+import { renderHouse, initPicker, openPicker, emptySlots, slotCat, placeDetected, icon } from './houseview.js';
 
 const $ = (id) => document.getElementById(id);
 const KEY = 'rrauto:v1';
@@ -61,7 +61,7 @@ function render() {
 
   $('items').innerHTML = Object.entries(st.items).map(([id, q]) => {
     const b = BASE_BY_ID.get(id);
-    return b ? `<div class="item"><span>${esc(b.fr)} <small class="muted">${ROMAN[b.t]} · ${money(b.p)}</small></span>
+    return b ? `<div class="item"><span class="it-main"><span class="sl mini t${b.t}">${icon(id)}</span><span>${esc(b.fr)} <small class="muted">${ROMAN[b.t]} · ${money(b.p)}</small></span></span>
       <span class="qty"><button data-q="${id}" data-d="-1">−</button><b>${q}</b><button data-q="${id}" data-d="1">+</button></span></div>` : '';
   }).join('');
 
@@ -69,12 +69,6 @@ function render() {
   save();
 }
 
-function fillSelects() {
-  const opt = (b) => `<option value="${b.id}">${esc(b.fr)} (${money(b.p)})</option>`;
-  const groups = { car: 'Véhicules et améliorations', upg: 'Améliorations de meubles', def: 'Sécurité', home: 'Titres de terrain' };
-  $('addItem').innerHTML = Object.entries(groups).map(([g, label]) =>
-    `<optgroup label="${label}">${BASE.filter((b) => b.g === g && b.s !== 'house' && b.s !== 'fence' && !slotCat(b.id) && b.p).map(opt).join('')}</optgroup>`).join('');
-}
 
 function toggleResearch(i) {
   if (st.research.has(i)) for (const j of descendants(i)) st.research.delete(j);
@@ -93,7 +87,7 @@ function bindUi() {
   $('houseCash').addEventListener('input', () => { const v = $('houseCash').value.trim(); st.houseCash = v === '' ? null : parseInput(v); render(); });
   $('authority').addEventListener('input', () => { const v = $('authority').value.trim(); st.authority = v === '' ? null : parseInput(v); render(); });
   $('lenny').addEventListener('change', () => { st.lenny = $('lenny').checked; render(); });
-  $('addBtn').addEventListener('click', () => { const id = $('addItem').value; st.items[id] = (st.items[id] || 0) + 1; render(); });
+  $('addBtn').addEventListener('click', () => openPicker('other', 0, null));
   document.addEventListener('click', (e) => {
     const del = e.target.closest('[data-del]');
     if (del) { st.containers.splice(+del.dataset.del, 1); render(); return; }
@@ -228,10 +222,10 @@ function apply(f) {
 }
 
 // ---------- démarrage ----------
-fillSelects();
 mountTree($('tree'), toggleResearch);
 initPicker((kind, n, id) => {
-  if (kind === 'house' || kind === 'fence') st[kind] = id;
+  if (kind === 'other') { if (id) st.items[id] = (st.items[id] || 0) + 1; }
+  else if (kind === 'house' || kind === 'fence') st[kind] = id;
   else { st.slots[kind][n] = id; for (let i = st.slots[kind].length - 1; i >= 0 && !st.slots[kind][i]; i--) st.slots[kind].length = i; }
   render();
 });

@@ -159,3 +159,10 @@ dialog.picker::backdrop { background: rgba(0,0,0,.6); }
 .sl-grid.compact .sl-name { font-size: 9px; }
 .sl-ic.base { background-image: url(../assets/base.webp); }
 .sl-ic { background-color: transparent; }
+.pk-group { margin: 6px 14px 0; font-weight: 700; font-size: 13px; color: #c9d6e4; text-transform: uppercase; letter-spacing: .03em; }
+.it-main { display: inline-flex; align-items: center; gap: 10px; }
+.sl.mini { width: 44px; height: 44px; flex: none; cursor: default; box-shadow: none; }
+.sl.mini .sl-ic { left: 2px; top: 2px; width: 40px; height: 40px; background-size: 640px auto; background-position: calc(var(--c) * -40px) calc(var(--r) * -40px); }
+.sl.mini .sl-txt { font-size: 13px; }
+.sl.mini:hover { outline: none; }
+.add-other { margin: 8px 0 12px; }

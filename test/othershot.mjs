@@ -1,0 +1,13 @@
+import { createRequire } from 'module';
+const { chromium } = createRequire(process.env.GROOT + '/')('playwright');
+const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1300, height: 1000 } });
+p.on('pageerror', (e) => console.log('ERR', e.message)); p.on('console', (m) => m.type() === 'error' && console.log('CONSOLE', m.text()));
+await p.goto('http://localhost:8765/');
+await p.evaluate(() => localStorage.setItem('rrauto:v1', JSON.stringify({ house: 'trailer', items: { royal_e: 1, turbo_1: 1 } })));
+await p.reload(); await p.waitForTimeout(500);
+await p.click('#addBtn'); await p.waitForTimeout(300);
+await p.screenshot({ path: process.argv[2] + '/o1.png' });
+await p.click('dialog.picker [data-pick="ecu_2"]'); await p.waitForTimeout(200);
+const it = await p.evaluateHandle(() => document.getElementById('items').closest('section'));
+await it.screenshot({ path: process.argv[2] + '/o2.png' });
+await b.close();

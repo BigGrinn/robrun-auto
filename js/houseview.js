@@ -96,7 +96,7 @@ export function placeDetected(st, id) {
 
 // icônes des biens : assets/base.webp (robruncalc.com), dans l'ordre de BASE ; le fil barbelé vient de l'arbre
 const BASE_SPRITE = new Map(BASE.slice(0, 129).map((b, i) => [b.id, i]));
-function icon(id) {
+export function icon(id) {
   const k = BASE_SPRITE.get(id);
   if (k != null) return `<i class="sl-ic base" style="--c:${k % 16};--r:${Math.floor(k / 16)}"></i>`;
   const n = ICON_NODE[id];
@@ -159,17 +159,24 @@ export function initPicker(cb) {
     if (opt) { onPick(dlg.dataset.kind, +dlg.dataset.n, opt.dataset.pick || null); dlg.close(); }
   });
 }
+const OTHER_GROUPS = [
+  ['Véhicules', (b) => b.s === 'cars'],
+  ['Améliorations de voiture', (b) => b.s === 'tune'],
+  ['Améliorations de meubles', (b) => b.g === 'upg'],
+  ['Titres de terrain', (b) => b.s === 'docs'],
+];
 export function openPicker(kind, n, current) {
-  const list = kind === 'house' ? HOUSES : kind === 'fence' ? FENCES : BASE.filter((b) => SLOT_CATS[kind].accepts(b));
-  const title = kind === 'house' ? 'Maison' : kind === 'fence' ? 'Clôture' : SLOT_CATS[kind].label;
+  const groups = kind === 'other' ? OTHER_GROUPS.map(([label, f]) => [label, BASE.filter((b) => b.p && !slotCat(b.id) && b.s !== 'house' && b.s !== 'fence' && f(b))])
+    : [['', kind === 'house' ? HOUSES : kind === 'fence' ? FENCES : BASE.filter((b) => SLOT_CATS[kind].accepts(b))]];
+  const title = kind === 'house' ? 'Maison' : kind === 'fence' ? 'Clôture' : kind === 'other' ? 'Ajouter un bien' : SLOT_CATS[kind].label;
   dlg.dataset.kind = kind; dlg.dataset.n = n;
   dlg.innerHTML = `<div class="pk-head"><h3>${title}</h3><button type="button" class="pk-close" aria-label="Fermer">✕</button></div>
-    <div class="pk-grid">${list.map((b) => `<button type="button" class="pk-opt${b.id === current ? ' cur' : ''}" data-pick="${b.id}">
+    ${groups.map(([label, list]) => `${label ? `<p class="pk-group">${label}</p>` : ''}<div class="pk-grid">${list.map((b) => `<button type="button" class="pk-opt${b.id === current ? ' cur' : ''}" data-pick="${b.id}">
         <span class="sl t${b.t}">${icon(b.id)}<b class="sl-rn">${ROMAN[b.t]}</b></span>
         <span class="pk-txt"><strong>${esc(b.fr)}${b.s === 'bush' ? ' ' + ROMAN[b.t] : ''}</strong>
           <small>${b.s === 'bush' ? 'Valeur' : 'Prix d\'achat'} ${b.p ? money(b.p) : 'inconnu'}</small>
           <small>Compté : ${!b.p ? '—' : b.s === 'bush' ? money(b.p) + ' (100 %)' : money(b.p * ASSET_RATE)}</small></span>
-      </button>`).join('')}</div>
+      </button>`).join('')}</div>`).join('')}
     ${current ? '<button type="button" class="btn ghost pk-clear" data-pick="">Vider l\'emplacement</button>' : ''}`;
   dlg.showModal();
 }
