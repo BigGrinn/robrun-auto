@@ -1,8 +1,8 @@
 // Parcelle de terrain, plan de la maison, systèmes de sécurité et salle de culture,
 // présentés comme dans le jeu : des emplacements à cliquer, remplis avec l'icône de l'objet
 // sur la couleur de son niveau.
-import { BASE, NODES } from './data.js?v=20261218235810';
-import { BASE_BY_ID, HOUSES, FENCES, ASSET_RATE } from './calc.js?v=20261218235810';
+import { BASE, NODES } from './data.js?v=20261219000552';
+import { BASE_BY_ID, HOUSES, FENCES, ASSET_RATE } from './calc.js?v=20261219000552';
 
 const ROMAN = ['0', 'I', 'II', 'III'];
 const money = (n) => (Math.round(n || 0)).toLocaleString('fr-FR').replace(/\u202f|\u00a0/g, ' ') + ' $';
@@ -43,10 +43,24 @@ export const SLOT_CATS = {
   smod: { label: 'Modules spéciaux', empty: 'Alarme', accepts: (b) => b.s === 'alarm', manual: true },
   // place de la voiture personnelle ; les autres voitures (garages) restent dans « Autres biens »
   car: { label: 'Véhicule', empty: 'Voiture', accepts: (b) => b.s === 'cars' && b.id in CAR_SLOTS, manual: true },
+  lreact: { label: 'Réacteur chimique', empty: 'Réacteur', accepts: (b) => /^reactor_/.test(b.id), manual: true },
+  lfreez: { label: 'Congélateur industriel', empty: 'Congélateur', accepts: (b) => /^freezer_/.test(b.id), manual: true },
+  ltable: { label: 'Table de laboratoire', empty: 'Table de labo', accepts: (b) => b.id === 'lab_table', manual: true },
+  lrupg: { label: 'Améliorations du réacteur', empty: 'Amélioration', accepts: (b) => ['engine', 'thermometer', 'converter'].includes(b.id), manual: true },
+  lfupg: { label: 'Améliorations du congélateur', empty: 'Amélioration', accepts: (b) => ['evaporator', 'coolant'].includes(b.id), manual: true },
+  ltupg: { label: 'Amélioration de la table', empty: 'Amélioration', accepts: (b) => b.id === 'lab_scales', manual: true },
   crow: { label: 'Sacs de coffre', empty: 'Sacs de coffre', accepts: (b) => /^trunk_/.test(b.id), manual: true },
   ccargo: { label: 'Porte-bagages', empty: 'Porte-bagages', accepts: (b) => /^cargo_rack_/.test(b.id), manual: true },
   ctune: { label: 'Améliorations de la voiture', empty: 'Amélioration', accepts: (b) => b.s === 'tune', manual: true },
 };
+// laboratoire de chimie : un meuble de chaque (à confirmer), chacun avec ses places d'amélioration
+export const LAB = [
+  { kind: 'lreact', label: 'Réacteur chimique', accepts: (b) => /^reactor_/.test(b.id), upg: 'lrupg', types: ['engine', 'thermometer', 'converter'] },
+  { kind: 'lfreez', label: 'Congélateur industriel', accepts: (b) => /^freezer_/.test(b.id), upg: 'lfupg', types: ['evaporator', 'coolant'] },
+  { kind: 'ltable', label: 'Table de laboratoire', accepts: (b) => b.id === 'lab_table', upg: 'ltupg', types: ['lab_scales'] },
+];
+const LAB_UPG = Object.fromEntries(LAB.map((m) => [m.upg, m]));
+const LAB_FURN = Object.fromEntries(LAB.map((m) => [m.kind, m]));
 // coffre de chaque voiture (robrun.info) : places pour les sacs de coffre (rangées) et les porte-bagages (cargaison)
 export const CAR_SLOTS = {
   longhorn_van: { crow: 2, ccargo: 3 }, fukurou_tensa: { crow: 1, ccargo: 1 }, royal_e: { crow: 1, ccargo: 1 },
@@ -86,6 +100,7 @@ const FURN_TYPES = {
 // type d'un emplacement précis (le mobilier dépend de la maison et de la place)
 function slotType(st, kind, n) {
   if (kind === 'ctune' && TUNE_TYPES[n]) return TUNE_SLOT[n];
+  if (LAB_UPG[kind]) { const id = LAB_UPG[kind].types[n % LAB_UPG[kind].types.length], b = BASE_BY_ID.get(id); return { empty: b.fr, accepts: (x) => x.id === id }; }
   const spec = kind === 'furn' && st.house ? HOUSE_SLOTS[st.house]?.furn : null;
   return Array.isArray(spec) && FURN_TYPES[spec[n]] ? FURN_TYPES[spec[n]] : SLOT_CATS[kind];
 }
@@ -110,6 +125,8 @@ export function capacity(st, kind, maxCap = false) {
   if (kind === 'sfuse') return STRUCT_SLOTS * SFUSE_BLOCK;
   if (kind === 'smod') return STRUCT_SLOTS * SMOD_BLOCK;
   if (kind === 'ctune') return TUNE_TYPES.length;
+  if (LAB_FURN[kind]) return STRUCT_SLOTS;
+  if (LAB_UPG[kind]) return STRUCT_SLOTS * LAB_UPG[kind].types.length;
   if (kind === 'crow' || kind === 'ccargo') return CAR_SLOTS[st.slots.car[0]]?.[kind] ?? 0;
   if (kind === 'struct') return STRUCT_SLOTS;
   if (kind in PER_ROOM) return PER_ROOM[kind] * growRooms(st);
@@ -121,7 +138,7 @@ export function capacity(st, kind, maxCap = false) {
 export function slotItems(st) {
   const out = [];
   for (const kind of Object.keys(SLOT_CATS)) (st.slots[kind] || []).slice(0, capacity(st, kind, true)).forEach((id, i) => {
-    if (id && (tableOf(kind, i) == null || tableHas(st, tableOf(kind, i))) && (kind !== 'ctune' || (st.slots.car[0] && !TUNE_MULTI.has(i))) && structSlotOk(st, kind, i)) out.push(id);
+    if (id && (tableOf(kind, i) == null || tableHas(st, tableOf(kind, i))) && (kind !== 'ctune' || (st.slots.car[0] && !TUNE_MULTI.has(i))) && structSlotOk(st, kind, i) && labSlotOk(st, kind, i)) out.push(id);
   });
   return out;
 }
@@ -241,6 +258,14 @@ export function setTune(st, k, id) {
   arr[k] = arr[k] === id ? null : id || null;
   while (arr.length && !arr[arr.length - 1]) arr.pop();
 }
+// meuble de labo : compté si la structure à cette place est un laboratoire ; amélioration : si son meuble est posé
+function labSlotOk(st, kind, i) {
+  if (LAB_FURN[kind]) return st.slots.struct[i] === 'chem_lab';
+  const m = LAB_UPG[kind];
+  if (!m) return true;
+  const k = Math.floor(i / m.types.length);
+  return st.slots.struct[k] === 'chem_lab' && !!st.slots[m.kind][k];
+}
 function structSlotOk(st, kind, i) {
   if (kind !== 'sfuse' && kind !== 'smod') return true;
   const block = kind === 'sfuse' ? SFUSE_BLOCK : SMOD_BLOCK, k = Math.floor(i / block), id = st.slots.struct[k];
@@ -275,6 +300,13 @@ export function renderHouse(st) {
     out.push(panel(`Système de sécurité [${esc(fence.fr)}]`, section(st, 'ffuse') + section(st, 'fmod') + section(st, 'fwire'),
       FENCE_SLOTS[st.fence]?.none ? 'Cette clôture n\'a pas de système de sécurité : pas de fusibles, d\'alarmes ni de barbelé.' : ''));
   }
+  const labs = st.slots.struct.slice(0, STRUCT_SLOTS).map((id, k) => (id === 'chem_lab' ? k : -1)).filter((k) => k >= 0);
+  labs.forEach((k, j) => {
+    out.push(panel('Laboratoire de chimie' + (labs.length > 1 ? ' ' + (j + 1) : ''), LAB.map((m) => {
+      const n = m.types.length, has = st.slots[m.kind][k];
+      return block(st, m.kind, m.label, k, 1) + (has ? block(st, m.upg, SLOT_CATS[m.upg].label, k * n, n) : '');
+    }).join(''), 'Nombre de meubles à confirmer : un de chaque pour l\'instant. Les améliorations apparaissent une fois le meuble posé.'));
+  });
   st.slots.struct.slice(0, STRUCT_SLOTS).forEach((id, k) => {
     if (!STRUCT_FUSES[id]) return;
     out.push(panel(`Système de sécurité [${esc(BASE_BY_ID.get(id).fr)}]`,
@@ -305,13 +337,13 @@ export function initPicker(cb) {
 const OTHER_GROUPS = [
   ['Véhicules', (b) => b.s === 'cars'],
   ['Améliorations de voiture', (b) => b.s === 'tune'],
-  ['Améliorations de meubles', (b) => b.g === 'upg'],
+  ['Améliorations de meubles', (b) => b.g === 'upg' && b.s !== 'lab'],
   ['Titres de terrain', (b) => b.s === 'docs'],
 ];
 export function openPicker(kind, n, current) {
   const groups = kind === 'other' ? OTHER_GROUPS.map(([label, f]) => [label, BASE.filter((b) => b.p && !slotCat(b.id) && b.s !== 'house' && b.s !== 'fence' && f(b))])
     : [['', kind === 'house' ? BASE.filter((b) => b.s === 'house') : kind === 'fence' ? FENCES : BASE.filter((b) => !b.leak && slotType(curSt, kind, n).accepts(b))]];
-  const title = kind === 'house' ? 'Maison' : kind === 'fence' ? 'Clôture' : kind === 'other' ? 'Ajouter un bien' : kind === 'furn' ? 'Mobilier : ' + slotType(curSt, kind, n).empty.toLowerCase() : kind === 'ctune' ? 'Amélioration : ' + slotType(curSt, kind, n).empty.toLowerCase() : SLOT_CATS[kind].label;
+  const title = kind === 'house' ? 'Maison' : kind === 'fence' ? 'Clôture' : kind === 'other' ? 'Ajouter un bien' : kind === 'furn' ? 'Mobilier : ' + slotType(curSt, kind, n).empty.toLowerCase() : kind === 'ctune' || LAB_UPG[kind] ? 'Amélioration : ' + slotType(curSt, kind, n).empty.toLowerCase() : SLOT_CATS[kind].label;
   dlg.dataset.kind = kind; dlg.dataset.n = n;
   dlg.innerHTML = `<div class="pk-head"><h3>${title}</h3><button type="button" class="pk-close" aria-label="Fermer">✕</button></div>
     ${groups.map(([label, list]) => `${label ? `<p class="pk-group">${label}</p>` : ''}<div class="pk-grid">${list.map((b) => `<button type="button" class="pk-opt${b.id === current ? ' cur' : ''}${b.leak ? ' soon' : ''}"${b.leak ? ' disabled title="Pas encore dans le jeu"' : ` data-pick="${b.id}"`}>${b.leak ? '<span class="pk-soon">SOON</span>' : ''}

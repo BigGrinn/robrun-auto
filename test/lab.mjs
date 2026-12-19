@@ -1,0 +1,27 @@
+import { createRequire } from 'module';
+const { chromium } = createRequire(process.env.GROOT + '/')('playwright');
+const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1400, height: 1000 } });
+p.on('pageerror', (e) => console.log('ERR', e.message));
+await p.goto('http://localhost:8765/');
+await p.evaluate(() => localStorage.setItem('rrauto:v1', JSON.stringify({ house: 'trailer', slots: { struct: ['chem_lab', 'workshop'] } })));
+await p.reload(); await p.waitForTimeout(400);
+const titles = () => p.$$eval('.pl-title', (e) => e.map((x) => x.textContent).join(' | '));
+console.log('panneaux :', await titles());
+const pick = async (kind, n, id) => { await p.click(`[data-slot="${kind}"][data-n="${n}"]`); await p.click(`.picker [data-pick="${id}"]`); };
+await p.click('[data-slot="lreact"][data-n="0"]');
+console.log('choix réacteur :', await p.$$eval('.picker [data-pick]', (e) => e.map((x) => x.dataset.pick).filter(Boolean).join(',')));
+await p.click('.picker [data-pick="reactor_2"]');
+await p.click('[data-slot="lrupg"][data-n="1"]');
+console.log('place 2 du réacteur :', await p.textContent('.picker h3'), await p.$$eval('.picker [data-pick]', (e) => e.map((x) => x.dataset.pick).filter(Boolean).join(',')));
+await p.click('.picker [data-pick="thermometer"]');
+await pick('lfreez', 0, 'freezer_1'); await pick('lfupg', 1, 'coolant');
+await pick('ltable', 0, 'lab_table'); await pick('ltupg', 0, 'lab_scales');
+const s = await p.evaluate(() => { const o = JSON.parse(localStorage.getItem('rrauto:v1')).slots; return JSON.stringify(['lreact', 'lrupg', 'lfreez', 'lfupg', 'ltable', 'ltupg'].map((k) => [k, o[k]])); });
+console.log(s, '| prix', await p.textContent('#sumAssets'));
+const pl = await p.$$('.plan'); for (const x of pl) if ((await x.$eval('.pl-title', (t) => t.textContent)) === 'Laboratoire de chimie') await x.screenshot({ path: process.argv[2] + '/lab.png' });
+// retirer le réacteur : son thermomètre ne compte plus ; remplacer le labo : plus rien ne compte
+await p.click('[data-slot="lreact"][data-n="0"]'); await p.click('.picker [data-pick=""]');
+console.log('sans réacteur | prix', await p.textContent('#sumAssets'));
+await pick('struct', 0, 'car_lift');
+console.log('labo remplacé | prix', await p.textContent('#sumAssets'), '|', await titles());
+await b.close();
