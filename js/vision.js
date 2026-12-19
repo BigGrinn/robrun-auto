@@ -278,3 +278,87 @@ export function findNodes(img, sizeHint) {
   }
   return best;
 }
+
+// ---------- Cases d'inventaire (rayonnages, voiture, sécurité) ----------
+// État d'une case de 119 px de référence posée en (x0, y0) : on lit les bandes gauche et droite
+// de la moitié haute (le bas peut porter le bouton « Prendre », le coin haut droit un badge).
+// { state: 'empty' } · { state: 'filled', tier: 1..4 } · { state: 'hidden' } (bulle d'info par-dessus)
+export function cellState(img, x0, y0, size = 119) {
+  const { x, y, w, h } = toPx(img.width, img.height, [x0, y0, x0 + size, y0 + size]);
+  const d = img.data, W = img.width;
+  // bande gauche et bande droite (sous le badge du coin), de 22 % à 60 % de la hauteur
+  const strip = (fxs) => {
+    const px = [];
+    for (let j = Math.round(h * 0.22); j < h * 0.6; j++) for (const fx of fxs) { const k = ((y + j) * W + x + Math.round(w * fx)) * 4; px.push([d[k], d[k + 1], d[k + 2]]); }
+    const m = [0, 1, 2].map((c) => px.reduce((a, p) => a + p[c], 0) / px.length);
+    const sd = Math.max(...[0, 1, 2].map((c) => Math.sqrt(px.reduce((a, p) => a + (p[c] - m[c]) ** 2, 0) / px.length)));
+    return { m, sd };
+  };
+  const L = strip([0.04, 0.06, 0.08]), R = strip([0.95, 0.97]);
+  if (L.sd > 25 || R.sd > 25 || [0, 1, 2].some((c) => Math.abs(L.m[c] - R.m[c]) > 18)) return { state: 'hidden' };
+  const mean = [0, 1, 2].map((c) => (L.m[c] + R.m[c]) / 2);
+  const [r, g, b] = mean;
+  if (Math.max(r, g, b) - Math.min(r, g, b) < 6) return Math.abs(r - 38) < 8 ? { state: 'empty' } : { state: 'hidden' };
+  if (r - b > 20 && g - b > 15) return { state: 'filled', tier: 3 };
+  if (r - g > 12 && b - g > 12) return { state: 'filled', tier: 2 };
+  if (g - Math.max(r, b) > 8) return { state: 'filled', tier: 1 };
+  if (r - g > 20 && r - b > 20) return { state: 'filled', tier: 4 };
+  return { state: 'hidden' };
+}
+
+// Signature d'une icône : son cadre réduit à 16×16 (couleurs), et sa forme (largeur / hauteur).
+const SIG = 16;
+function shrink(get, bx0, by0, bw, bh) {
+  const out = new Float32Array(SIG * SIG * 4);
+  for (let v = 0; v < SIG; v++) for (let u = 0; u < SIG; u++) {
+    const xa = bx0 + Math.floor(u * bw / SIG), xb = bx0 + Math.max(Math.floor((u + 1) * bw / SIG), Math.floor(u * bw / SIG) + 1);
+    const ya = by0 + Math.floor(v * bh / SIG), yb = by0 + Math.max(Math.floor((v + 1) * bh / SIG), Math.floor(v * bh / SIG) + 1);
+    const acc = [0, 0, 0, 0]; let n = 0;
+    for (let yy = ya; yy < yb; yy++) for (let xx = xa; xx < xb; xx++) { const p = get(xx, yy); for (let c = 0; c < 4; c++) acc[c] += p[c]; n++; }
+    for (let c = 0; c < 4; c++) out[(v * SIG + u) * 4 + c] = acc[c] / n;
+  }
+  return out;
+}
+// icône dans une case du jeu (partie haute, sans le badge du coin)
+export function cellIcon(img, x0, y0, size = 119) {
+  const { x, y, w, h } = toPx(img.width, img.height, [x0, y0, x0 + size, y0 + size]);
+  const d = img.data, W = img.width;
+  const at = (i, j) => { const k = ((y + j) * W + x + i) * 4; return [d[k], d[k + 1], d[k + 2], 255]; };
+  const ring = [];
+  for (let j = Math.round(h * 0.06); j < h * 0.6; j += 2) for (const fx of [0.05, 0.95]) ring.push(at(Math.round(w * fx), j));
+  const bg = [0, 1, 2].map((c) => ring.map((p) => p[c]).sort((a, b) => a - b)[ring.length >> 1]);
+  const hMax = Math.round(h * 0.66), inside = (i, j) => i > 4 && i < w - 4 && j > 4 && j < hMax && !(i > w * 0.78 && j < h * 0.2);
+  let bx0 = w, by0 = h, bx1 = -1, by1 = -1, n = 0;
+  for (let j = 0; j < hMax; j++) for (let i = 0; i < w; i++) {
+    if (!inside(i, j)) continue;
+    const p = at(i, j);
+    if (Math.abs(p[0] - bg[0]) + Math.abs(p[1] - bg[1]) + Math.abs(p[2] - bg[2]) > 45) {
+      n++; if (i < bx0) bx0 = i; if (i > bx1) bx1 = i; if (j < by0) by0 = j; if (j > by1) by1 = j;
+    }
+  }
+  if (n < 30) return null;
+  const get = (i, j) => (inside(i, j) ? at(i, j) : [...bg, 255]);
+  return { bg, sig: shrink(get, bx0, by0, bx1 - bx0 + 1, by1 - by0 + 1), ar: (bx1 - bx0 + 1) / (by1 - by0 + 1) };
+}
+// icônes de référence : planche de cases carrées (cell px), avec transparence
+export function sheetIcons(sheet, cell, count) {
+  const d = sheet.data, W = sheet.width, out = [];
+  for (let i = 0; i < count; i++) {
+    const ox = (i % 16) * cell, oy = Math.floor(i / 16) * cell;
+    const at = (u, v) => { const k = ((oy + v) * W + ox + u) * 4, al = d[k + 3] / 255; return [d[k] * al, d[k + 1] * al, d[k + 2] * al, d[k + 3]]; }; // couleurs prémultipliées
+    let bx0 = cell, by0 = cell, bx1 = -1, by1 = -1;
+    for (let v = 0; v < cell; v++) for (let u = 0; u < cell; u++) if (at(u, v)[3] > 100) { if (u < bx0) bx0 = u; if (u > bx1) bx1 = u; if (v < by0) by0 = v; if (v > by1) by1 = v; }
+    out.push(bx1 < 0 ? null : { sig: shrink(at, bx0, by0, bx1 - bx0 + 1, by1 - by0 + 1), ar: (bx1 - bx0 + 1) / (by1 - by0 + 1) });
+  }
+  return out;
+}
+// écart entre une icône du jeu et une icône de référence (posée sur le même fond) ; petit = ressemblant
+export function iconDistance(cellSig, ref) {
+  const { bg, sig } = cellSig;
+  let s = 0;
+  for (let i = 0; i < SIG * SIG; i++) {
+    const a = ref.sig[i * 4 + 3] / 255;
+    for (let c = 0; c < 3; c++) s += Math.abs(ref.sig[i * 4 + c] + bg[c] * (1 - a) - sig[i * 4 + c]);
+  }
+  return s / (SIG * SIG * 3) + 40 * Math.abs(Math.log(cellSig.ar / ref.ar));
+}

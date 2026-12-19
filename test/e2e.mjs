@@ -20,5 +20,6 @@ for (const f of seq) {
   console.log(f.padEnd(8), '| écran:', await p.textContent('#screen'), '| peine:', await p.textContent('#years'), '| compté:', await p.textContent('#counted'));
 }
 console.log('LOG:\n' + (await p.$$eval('#log li', (l) => l.map((x) => '  ' + x.textContent).reverse().join('\n'))));
+console.log('SLOTS', JSON.stringify(await p.evaluate(() => { const o = JSON.parse(localStorage.getItem('rrauto:v1')); return { house: o.house, fence: o.fence, s: Object.fromEntries(Object.entries(o.slots).filter(([k, v]) => v.some(Boolean))) }; })));
 await p.screenshot({ path: '/tmp/claude-0/s/804756647568/scratchpad/e2e.png', fullPage: true });
 await b.close();

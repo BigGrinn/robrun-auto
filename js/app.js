@@ -1,10 +1,10 @@
-import { NODES, BASE, BRANCHES } from './data.js?v=20261219001839';
-import { compute, BASE_BY_ID, HOUSES } from './calc.js?v=20261219001839';
+import { NODES, BASE, BRANCHES } from './data.js?v=20261219191426';
+import { compute, BASE_BY_ID, HOUSES } from './calc.js?v=20261219191426';
 const HOUSE_OK = new Set(HOUSES.map((h) => h.id));
-import { analyze } from './detect.js?v=20261219001839';
-import { initOcr } from './ocr.js?v=20261219001839';
-import { mountTree, updateTree } from './treeview.js?v=20261219001839';
-import { renderHouse, initPicker, openPicker, emptySlots, slotCat, placeDetected, icon, fixSlots, migrateGrow, toggleTable, toggleUpgrade, togglePanel, setTune, tuneType, TUNE_MULTI, CAR_SLOTS } from './houseview.js?v=20261219001839';
+import { analyze } from './detect.js?v=20261219191426';
+import { initOcr } from './ocr.js?v=20261219191426';
+import { mountTree, updateTree } from './treeview.js?v=20261219191426';
+import { renderHouse, initPicker, openPicker, emptySlots, slotCat, placeDetected, icon, fixSlots, migrateGrow, toggleTable, toggleUpgrade, togglePanel, setTune, tuneType, TUNE_MULTI, CAR_SLOTS, TUNE_TYPES, allRacks, RACK_SLOTS, securityTargets, STRUCT_MAX } from './houseview.js?v=20261219191426';
 
 const $ = (id) => document.getElementById(id);
 const KEY = 'rrauto:v1';
@@ -233,9 +233,65 @@ function apply(f) {
       if (st.items[f.id] || st.slots.car.includes(f.id)) return false;
       st.items[f.id] = 1; log(name(f.id) + ' ajouté (ajuste la quantité si tu en as plusieurs)'); return true;
     }
+    case 'rackContent': {
+      if (!confirmed('rc:' + f.id, JSON.stringify(f.cells))) return false;
+      const r = allRacks(st).find((x) => x.id === f.id);
+      if (!r) return false;
+      const n = setCells(st.slots.rcargo, r.j * RACK_SLOTS, f.cells);
+      if (f.cells.includes('?')) warn('Rayonnage : une cargaison n\'est pas reconnue, ajoute-la à la main');
+      if (n) log(`${name(f.id)} : contenu mis à jour`);
+      return n > 0;
+    }
+    case 'carHood': case 'carTrunk': {
+      if (!confirmed(f.type, JSON.stringify(f))) return false;
+      let changed = false;
+      if (st.slots.car[0] !== f.car) {
+        if (st.slots.car[0] || !st.house) return false;
+        st.slots.car[0] = f.car; changed = true; log(name(f.car) + ' garé dans la maison');
+      }
+      let n = 0;
+      if (f.type === 'carHood') {
+        for (const p of f.parts) {
+          const k = TUNE_TYPES.findIndex((l) => l[0].id.replace(/_\d$/, '') === p.key);
+          if (k >= 0) n += setCells(st.slots.ctune, k, [p.id]);
+        }
+      } else n = setCells(st.slots.crow, 0, f.crow) + setCells(st.slots.ccargo, 0, f.ccargo);
+      if (n) log(`${name(f.car)} : ${f.type === 'carHood' ? 'améliorations du capot' : 'coffre'} mis à jour`);
+      return changed || n > 0;
+    }
+    case 'security': {
+      if (!confirmed('sec', JSON.stringify(f))) return false;
+      const all = securityTargets(st).filter((t) => t.n === f.fuses.length);
+      if (!all.length) { warn(`Système de sécurité à ${f.fuses.length} fusibles : aucun bâtiment de ta base n'en a autant`); return false; }
+      // plusieurs bâtiments possibles : celui dont les cases enregistrées ressemblent le plus à l'écran
+      const score = (t) => f.fuses.reduce((a, v, i) => a + (v === (st.slots[t.fk][t.fs + i] ?? null) ? 1 : 0), 0) + f.alarms.reduce((a, v, i) => a + (v === (st.slots[t.mk][t.ms + i] ?? null) ? 1 : 0), 0);
+      const best = Math.max(...all.map(score)), top = all.filter((t) => score(t) === best);
+      if (top.length > 1) { warn(`Système de sécurité : ${top.map((t) => t.name).join(' et ')} ont ${f.fuses.length} fusibles, remplis-le à la main`); return false; }
+      const t = top[0], n = setCells(st.slots[t.fk], t.fs, f.fuses) + setCells(st.slots[t.mk], t.ms, f.alarms);
+      if (n) log(`Système de sécurité (${t.name}) mis à jour`);
+      return n > 0;
+    }
+    case 'struct': {
+      if (!confirmed('st', f.id) || st.slots.struct.slice(0, STRUCT_MAX).includes(f.id)) return false;
+      for (let k = 0; k < STRUCT_MAX; k++) if (!st.slots.struct[k]) { st.slots.struct[k] = f.id; log(name(f.id) + ' ajouté à la parcelle'); return true; }
+      return false;
+    }
   }
   return false;
 }
+// écrit les cases lues à partir de start ; '~' (cachée) et '?' (non reconnue) ne changent rien. Renvoie le nombre de changements.
+function setCells(arr, start, cells) {
+  let n = 0;
+  cells.forEach((v, i) => {
+    if (v === '~' || v === '?' || v === undefined) return;
+    if ((arr[start + i] ?? null) === v) return;
+    while (arr.length <= start + i) arr.push(null);
+    arr[start + i] = v; n++;
+  });
+  return n;
+}
+let lastWarn = '';
+function warn(msg) { if (msg !== lastWarn) { lastWarn = msg; log(msg); } }
 
 // ---------- démarrage ----------
 mountTree($('tree'), toggleResearch);

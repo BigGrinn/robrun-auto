@@ -1,5 +1,5 @@
 // Lecture de texte (Tesseract.js, exécuté dans le navigateur, fichiers locaux).
-import { toPx } from './vision.js?v=20261219001839';
+import { toPx } from './vision.js?v=20261219191426';
 
 let worker = null, busy = Promise.resolve();
 
@@ -36,8 +36,9 @@ export function prepare(source, W, H, zone, kind = 'text') {
       const v = Math.max(d[i], d[i + 1], d[i + 2]);
       o = v <= 130 ? 0 : v >= 175 ? 255 : Math.round(255 * (v - 130) / 45);
     } else {
+      // 'sub' : petits sous-titres gris clair (« Pour le capot », « Modules spéciaux »)
       const v = kind === 'money' ? Math.max(d[i], d[i + 1], d[i + 2]) : Math.min(d[i], d[i + 1], d[i + 2]);
-      const lo = kind === 'money' ? 110 : 160, hi = kind === 'money' ? 150 : 195;
+      const lo = kind === 'money' ? 110 : kind === 'sub' ? 95 : 160, hi = kind === 'money' ? 150 : kind === 'sub' ? 135 : 195;
       o = v >= hi ? 0 : v <= lo ? 255 : Math.round(255 * (hi - v) / (hi - lo));
     }
     d[i] = d[i + 1] = d[i + 2] = o;
@@ -57,7 +58,7 @@ export function read(source, W, H, zone, kind = 'text') {
     if (single) c = triple(c);
     await w.setParameters({
       tessedit_pageseg_mode: '7',
-      tessedit_char_whitelist: kind !== 'text' ? '$0123456789.,#' : 'ABCDEFGHIJKLMNOPQRSTUVWXYZÉÈÊÀÂÔÛÎÇ-[]\' 0123456789',
+      tessedit_char_whitelist: kind === 'sub' ? 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyzéèêàâôûîç-\' ' : kind !== 'text' ? '$0123456789.,#' : 'ABCDEFGHIJKLMNOPQRSTUVWXYZÉÈÊÀÂÔÛÎÇ-[]\' 0123456789',
     });
     const { data } = await w.recognize(c);
     let text = data.text.trim();

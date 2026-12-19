@@ -1,8 +1,54 @@
 // Reconnaît l'écran affiché dans le jeu et en extrait les informations utiles.
-import { ZONES, slotBox, slotTier, looksLikeTree, findNodes, fitTree } from './vision.js?v=20261219001839';
-import { read, parseNumber, norm } from './ocr.js?v=20261219001839';
-import { BASE, NODES } from './data.js?v=20261219001839';
-import { HOUSES, houseByTier, fenceByTier } from './calc.js?v=20261219001839';
+import { ZONES, slotBox, slotTier, looksLikeTree, findNodes, fitTree, cellState, cellIcon, sheetIcons, iconDistance } from './vision.js?v=20261219191426';
+import { read, parseNumber, norm } from './ocr.js?v=20261219191426';
+import { BASE, NODES } from './data.js?v=20261219191426';
+import { HOUSES, houseByTier, fenceByTier } from './calc.js?v=20261219191426';
+import { CARGO } from './cargo.js?v=20261219191426';
+import { RACK_CAP, CAR_SLOTS } from './houseview.js?v=20261219191426';
+
+// ---------- cases d'inventaire ----------
+const CELL_X = [371, 495, 619];
+// icônes des cargaisons (robrun.info, mêmes images que le jeu), chargées une fois
+let cargoRefs = null;
+async function cargoIcons() {
+  if (cargoRefs) return cargoRefs;
+  const im = new Image();
+  im.src = new URL('../assets/cargo.webp', import.meta.url).href;
+  await im.decode();
+  const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight;
+  const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0);
+  cargoRefs = sheetIcons(x.getImageData(0, 0, c.width, c.height), 96, CARGO.length);
+  return cargoRefs;
+}
+// case → null (vide), id reconnu, '?' (objet non reconnu) ou '~' (cachée par une bulle d'info)
+async function readCargo(img, x, y) {
+  const s = cellState(img, x, y);
+  if (s.state === 'empty') return null;
+  if (s.state !== 'filled') return '~';
+  const refs = await cargoIcons(), sig = cellIcon(img, x, y);
+  if (!sig) return '?';
+  let best = '?', bd = Infinity, second = Infinity;
+  CARGO.forEach((c, i) => {
+    if (c.t !== s.tier || !refs[i]) return;
+    const d = iconDistance(sig, refs[i]);
+    if (d < bd) { second = bd; bd = d; best = c.id; } else if (d < second) second = d;
+  });
+  if (globalThis.DEBUG_OCR) console.log('cargaison', x, y, s.tier, best, bd.toFixed(1), second.toFixed(1));
+  return bd < 22 && second - bd > 3 ? best : '?';
+}
+// pièce posée : celle du type donné au niveau lu (couleur du fond)
+const tuneKey = (id) => id.replace(/_\d$/, '');
+function readPart(img, x, y, key, list) {
+  const s = cellState(img, x, y);
+  if (s.state === 'empty') return null;
+  if (s.state !== 'filled') return '~';
+  return list.find((b) => tuneKey(b.id) === key && b.t === s.tier)?.id ?? '?';
+}
+const TUNE = BASE.filter((b) => b.s === 'tune');
+const DEF = BASE.filter((b) => b.s === 'fuse' || b.s === 'alarm');
+// capot : 2 rangées de 3 ; la 1re case (télécommande) n'est pas encore connue
+const HOOD = [[null, 'police_radio', 'racing_rotor'], ['ecu', 'turbo', 'intercooler']];
+const BUILD_KEYS = BASE.filter((b) => b.s === 'build').map((b) => ({ id: b.id, key: norm(b.fr) }));
 
 // Meubles et véhicules identifiables par le titre de leur panneau.
 const TITLED = BASE.filter((b) => b.g === 'furn' || b.s === 'cars').map((b) => ({ id: b.id, key: norm(b.fr) }));
@@ -42,6 +88,28 @@ export async function analyze(frame, img) {
   const t = norm((await read(frame, W, H, ZONES.panelTitle, 'text')).text);
   if (globalThis.DEBUG_OCR) console.log('titre', t);
   if (t.length >= 4) {
+    // système de sécurité : fusibles (rangées de 3), puis « Modules spéciaux » et 3 alarmes
+    if (similarity(t.slice(0, 19), 'SYSTEME DE SECURITE') > 0.75) {
+      let rows = 0;
+      for (let k = 1; k <= 4 && !rows; k++) {
+        const y = 278 + k * 124.5;
+        if (similarity(norm((await read(frame, W, H, [368, y + 6, 600, y + 31], 'sub')).text), 'MODULES SPECIAUX') > 0.7) rows = k;
+      }
+      if (!rows) return { screen: 'Système de sécurité (fais défiler jusqu\'aux modules spéciaux)', findings };
+      const kind = (s, b) => (s.state === 'empty' ? null : s.state !== 'filled' ? '~' : DEF.find((x) => x.s === b && x.t === s.tier)?.id ?? '?');
+      const fuses = [];
+      for (let r = 0; r < rows; r++) for (const x of CELL_X) fuses.push(kind(cellState(img, x, 278 + r * 124.5), 'fuse'));
+      const alarms = CELL_X.map((x) => kind(cellState(img, x, 278 + rows * 124.5 + 34), 'alarm'));
+      findings.push({ type: 'security', fuses, alarms });
+      return { screen: `Système de sécurité (${fuses.length} fusibles)`, findings };
+    }
+    // plan d'une structure : « PLAN DE STRUCTURE [LABORATOIRE DE CHIMIE] »
+    if (similarity(t.slice(0, 17), 'PLAN DE STRUCTURE') > 0.75) {
+      const inside = norm(((t.match(/\[(.*)\]?/) || [])[1] || t.slice(18)).replace(/\]/g, ''));
+      const s = bestMatch(inside, BUILD_KEYS, 0.6);
+      if (s) findings.push({ type: 'struct', id: s.id });
+      return { screen: 'Plan de structure' + (s ? ' : ' + BASE.find((b) => b.id === s.id).fr : ''), findings };
+    }
     if (similarity(t.slice(0, 17), 'PLAN DE LA MAISON') > 0.75) {
       const inside = (t.match(/\[(.*)\]?/) || [])[1] || t.slice(18);
       const h = bestMatch(norm(inside.replace(/\]/g, '')), HOUSE_KEYS, 0.6);
@@ -59,13 +127,33 @@ export async function analyze(frame, img) {
     const amount = /^\$\d/.test(amountTxt) ? parseNumber(amountTxt) : null;
     const named = bestMatch(t, TITLED);
     if (named) findings.push({ type: 'item', id: named.id });
+    // rayonnage ouvert : ses cargaisons (3 par rangée)
+    if (named && RACK_CAP[named.id]) {
+      const cells = [];
+      for (let r = 0; r < RACK_CAP[named.id] / 3; r++) for (const x of CELL_X) cells.push(await readCargo(img, x, 258 + r * 124));
+      findings.push({ type: 'rackContent', id: named.id, cells });
+    }
+    // voiture : capot (améliorations) ou coffre (sacs de coffre, porte-bagages)
+    if (named && CAR_SLOTS[named.id]) {
+      const sub = norm((await read(frame, W, H, [368, 254, 620, 274], 'sub')).text);
+      if (similarity(sub.slice(0, 13), 'POUR LE CAPOT') > 0.7) {
+        const parts = [];
+        HOOD.forEach((row, r) => row.forEach((key, c) => { if (key) parts.push({ key, id: readPart(img, CELL_X[c], 284 + r * 124, key, TUNE) }); }));
+        findings.push({ type: 'carHood', car: named.id, parts });
+      } else if (similarity(sub.slice(0, 6), 'COFFRE') > 0.7) {
+        const cap = CAR_SLOTS[named.id];
+        findings.push({ type: 'carTrunk', car: named.id,
+          crow: CELL_X.slice(0, cap.crow).map((x) => readPart(img, x, 284, 'trunk', TUNE)),
+          ccargo: CELL_X.slice(0, cap.ccargo).map((x) => readPart(img, x, 444, 'cargo_rack', TUNE)) });
+      }
+    }
     if (amount != null) {
       const title = named ? BASE.find((b) => b.id === named.id).fr : t.charAt(0) + t.slice(1).toLowerCase();
       findings.push({ type: 'container', title, amount });
     }
     if (named || amount != null) return { screen: named ? BASE.find((b) => b.id === named.id).fr : t, findings };
     // écrans reconnus mais pas encore lus automatiquement
-    for (const k of ['CLES DE VOITURES', 'SYSTEME DE SECURITE']) {
+    for (const k of ['CLES DE VOITURES']) {
       if (similarity(t, k) > 0.75) return { screen: k[0] + k.slice(1).toLowerCase() + ' (à saisir à la main pour l\'instant)', findings };
     }
   }

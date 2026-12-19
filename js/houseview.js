@@ -1,9 +1,9 @@
 // Parcelle de terrain, plan de la maison, systèmes de sécurité et salle de culture,
 // présentés comme dans le jeu : des emplacements à cliquer, remplis avec l'icône de l'objet
 // sur la couleur de son niveau.
-import { BASE, NODES } from './data.js?v=20261219001839';
-import { CARGO } from './cargo.js?v=20261219001839';
-import { BASE_BY_ID, HOUSES, FENCES, ASSET_RATE, FULL_VALUE, CARGO_IDS } from './calc.js?v=20261219001839';
+import { BASE, NODES } from './data.js?v=20261219191426';
+import { CARGO } from './cargo.js?v=20261219191426';
+import { BASE_BY_ID, HOUSES, FENCES, ASSET_RATE, FULL_VALUE, CARGO_IDS } from './calc.js?v=20261219191426';
 
 const ROMAN = ['0', 'I', 'II', 'III', 'IV'];
 const money = (n) => (Math.round(n || 0)).toLocaleString('fr-FR').replace(/\u202f|\u00a0/g, ' ') + ' $';
@@ -50,6 +50,8 @@ export const SLOT_CATS = {
   lrupg: { label: 'Améliorations du réacteur', empty: 'Amélioration', accepts: (b) => ['engine', 'thermometer', 'converter'].includes(b.id), manual: true },
   lfupg: { label: 'Améliorations du congélateur', empty: 'Amélioration', accepts: (b) => ['evaporator', 'coolant'].includes(b.id), manual: true },
   ltupg: { label: 'Amélioration de la table', empty: 'Amélioration', accepts: (b) => b.id === 'lab_scales', manual: true },
+  lfurn: { label: 'Mobilier', empty: 'Premiers secours', accepts: (b) => b.id === 'first_aid', manual: true },
+  lrack: { label: 'Rayonnages', empty: 'Rayonnage', accepts: (b) => /^(rack|cage)_/.test(b.id), manual: true },
   rcargo: { label: 'Contenu', empty: 'Vide', accepts: (b) => CARGO_IDS.has(b.id), manual: true },
   crow: { label: 'Sacs de coffre', empty: 'Sacs de coffre', accepts: (b) => /^trunk_/.test(b.id), manual: true },
   ccargo: { label: 'Porte-bagages', empty: 'Porte-bagages', accepts: (b) => /^cargo_rack_/.test(b.id), manual: true },
@@ -66,6 +68,15 @@ const LAB_FURN = Object.fromEntries(LAB.map((m) => [m.kind, m]));
 // places de cargaison de chaque rayonnage (robrun.info) ; chaque rayonnage a un bloc de 12 places
 export const RACK_CAP = { rack_s: 6, rack_m: 9, rack_l: 12, cage_s: 6, cage_m: 9, cage_l: 12 };
 const RACK_BLOCK = 12;
+// rayonnages posés : ceux de la maison (blocs 0 et 1), puis celui de chaque laboratoire (bloc 2 + place de la structure)
+const HOUSE_RACKS = 2;
+export function allRacks(st) {
+  const out = [];
+  st.slots.rack.slice(0, capacity(st, 'rack')).forEach((id, j) => { if (RACK_CAP[id]) out.push({ id, j, where: 'maison' }); });
+  st.slots.lrack.slice(0, STRUCT_SLOTS).forEach((id, k) => { if (RACK_CAP[id] && st.slots.struct[k] === 'chem_lab') out.push({ id, j: HOUSE_RACKS + k, where: 'labo' }); });
+  return out;
+}
+export const RACK_SLOTS = RACK_BLOCK;
 // coffre de chaque voiture (robrun.info) : places pour les sacs de coffre (rangées) et les porte-bagages (cargaison)
 export const CAR_SLOTS = {
   longhorn_van: { crow: 2, ccargo: 3 }, fukurou_tensa: { crow: 1, ccargo: 1 }, royal_e: { crow: 1, ccargo: 1 },
@@ -130,8 +141,8 @@ export function capacity(st, kind, maxCap = false) {
   if (kind === 'sfuse') return STRUCT_SLOTS * SFUSE_BLOCK;
   if (kind === 'smod') return STRUCT_SLOTS * SMOD_BLOCK;
   if (kind === 'ctune') return TUNE_TYPES.length;
-  if (LAB_FURN[kind]) return STRUCT_SLOTS;
-  if (kind === 'rcargo') return capacity(st, 'rack') * RACK_BLOCK;
+  if (LAB_FURN[kind] || kind === 'lfurn' || kind === 'lrack') return STRUCT_SLOTS;
+  if (kind === 'rcargo') return (HOUSE_RACKS + STRUCT_SLOTS) * RACK_BLOCK;
   if (LAB_UPG[kind]) return STRUCT_SLOTS * LAB_UPG[kind].types.length;
   if (kind === 'crow' || kind === 'ccargo') return CAR_SLOTS[st.slots.car[0]]?.[kind] ?? 0;
   if (kind === 'struct') return STRUCT_SLOTS;
@@ -271,11 +282,11 @@ export function setTune(st, k, id) {
 // une cargaison compte si son rayonnage est posé et a cette place
 function rackSlotOk(st, kind, i) {
   if (kind !== 'rcargo') return true;
-  const j = Math.floor(i / RACK_BLOCK);
-  return j < capacity(st, 'rack') && i % RACK_BLOCK < (RACK_CAP[st.slots.rack[j]] || 0);
+  const r = allRacks(st).find((x) => x.j === Math.floor(i / RACK_BLOCK));
+  return !!r && i % RACK_BLOCK < RACK_CAP[r.id];
 }
 function labSlotOk(st, kind, i) {
-  if (LAB_FURN[kind]) return st.slots.struct[i] === 'chem_lab';
+  if (LAB_FURN[kind] || kind === 'lfurn' || kind === 'lrack') return st.slots.struct[i] === 'chem_lab';
   const m = LAB_UPG[kind];
   if (!m) return true;
   const k = Math.floor(i / m.types.length);
@@ -287,6 +298,15 @@ function structSlotOk(st, kind, i) {
   const n = kind === 'sfuse' ? STRUCT_FUSES[id] || 0 : STRUCT_FUSES[id] ? SMOD_BLOCK : 0;
   return i % block < n;
 }
+// systèmes de sécurité de la base : maison, clôture, structures (pour placer un écran lu en jeu)
+export function securityTargets(st) {
+  const out = [], name = (id) => BASE_BY_ID.get(id)?.fr || id;
+  if (st.house && HOUSE_SLOTS[st.house]) out.push({ name: name(st.house), fk: 'hfuse', mk: 'hmod', fs: 0, ms: 0, n: HOUSE_SLOTS[st.house].hfuse });
+  if (st.fence && FENCE_SLOTS[st.fence] && !FENCE_SLOTS[st.fence].none) out.push({ name: name(st.fence), fk: 'ffuse', mk: 'fmod', fs: 0, ms: 0, n: FENCE_SLOTS[st.fence].ffuse });
+  st.slots.struct.slice(0, STRUCT_SLOTS).forEach((id, k) => { if (STRUCT_FUSES[id]) out.push({ name: name(id), fk: 'sfuse', mk: 'smod', fs: k * SFUSE_BLOCK, ms: k * SMOD_BLOCK, n: STRUCT_FUSES[id] }); });
+  return out;
+}
+export const STRUCT_MAX = STRUCT_SLOTS;
 // emplacements start .. start+n-1 d'une liste
 const block = (st, kind, label, start, n) => n ? `<p class="pl-sub">${label || SLOT_CATS[kind].label}</p>
     <div class="sl-grid${COMPACT.has(kind) ? ' compact' : ''}">${Array.from({ length: n }, (_, i) => slot(kind, start + i, st.slots[kind][start + i])).join('')}</div>` : '';
@@ -330,10 +350,10 @@ export function renderHouse(st) {
   if (house) {
     const g = '';
     out.push(panel(`Plan de la maison [${esc(house.fr)}]`, section(st, 'furn') + section(st, 'cont') + section(st, 'rack'), g));
-    const racks = st.slots.rack.slice(0, capacity(st, 'rack')).map((id, j) => [id, j]).filter(([id]) => RACK_CAP[id]);
+    const racks = allRacks(st);
     if (racks.length) {
-      out.push(panel('Contenu des rayonnages', racks.map(([id, j]) => block(st, 'rcargo',
-        `${esc(BASE_BY_ID.get(id).fr)} <small>(${RACK_CAP[id]} places · ${money(st.slots.rcargo.slice(j * RACK_BLOCK, j * RACK_BLOCK + RACK_CAP[id]).reduce((a, x) => a + (x ? BASE_BY_ID.get(x)?.p || 0 : 0), 0))})</small>`,
+      out.push(panel('Contenu des rayonnages', racks.map(({ id, j, where }) => block(st, 'rcargo',
+        `${esc(BASE_BY_ID.get(id).fr)}${racks.some((r) => r.where !== where) ? ' (' + where + ')' : ''} <small>(${RACK_CAP[id]} places · ${money(st.slots.rcargo.slice(j * RACK_BLOCK, j * RACK_BLOCK + RACK_CAP[id]).reduce((a, x) => a + (x ? BASE_BY_ID.get(x)?.p || 0 : 0), 0))})</small>`,
         j * RACK_BLOCK, RACK_CAP[id])).join(''), 'Les cargaisons comptent à 100 % de leur valeur.'));
     }
     const car = st.slots.car[0] ? BASE_BY_ID.get(st.slots.car[0]) : null;
@@ -353,7 +373,7 @@ export function renderHouse(st) {
     out.push(panel('Laboratoire de chimie' + (labs.length > 1 ? ' ' + (j + 1) : ''), LAB.map((m) => {
       const n = m.types.length, has = st.slots[m.kind][k];
       return block(st, m.kind, m.label, k, 1) + (has ? block(st, m.upg, SLOT_CATS[m.upg].label, k * n, n) : '');
-    }).join(''), 'Nombre de meubles à confirmer : un de chaque pour l\'instant. Les améliorations apparaissent une fois le meuble posé.'));
+    }).join('') + block(st, 'lfurn', null, k, 1) + block(st, 'lrack', null, k, 1), 'Les améliorations apparaissent une fois le meuble posé.'));
   });
   st.slots.struct.slice(0, STRUCT_SLOTS).forEach((id, k) => {
     if (!STRUCT_FUSES[id]) return;
