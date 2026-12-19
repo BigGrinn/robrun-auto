@@ -1,10 +1,10 @@
-import { NODES, BASE, BRANCHES } from './data.js?v=20261219192312';
-import { compute, BASE_BY_ID, HOUSES } from './calc.js?v=20261219192312';
+import { NODES, BASE, BRANCHES } from './data.js?v=20261219192943';
+import { compute, BASE_BY_ID, HOUSES } from './calc.js?v=20261219192943';
 const HOUSE_OK = new Set(HOUSES.map((h) => h.id));
-import { analyze } from './detect.js?v=20261219192312';
-import { initOcr } from './ocr.js?v=20261219192312';
-import { mountTree, updateTree } from './treeview.js?v=20261219192312';
-import { renderHouse, initPicker, openPicker, emptySlots, slotCat, placeDetected, icon, fixSlots, migrateGrow, toggleTable, toggleUpgrade, togglePanel, setTune, tuneType, TUNE_MULTI, CAR_SLOTS, TUNE_TYPES, allRacks, RACK_SLOTS, securityTargets, STRUCT_MAX } from './houseview.js?v=20261219192312';
+import { analyze } from './detect.js?v=20261219192943';
+import { initOcr } from './ocr.js?v=20261219192943';
+import { mountTree, updateTree } from './treeview.js?v=20261219192943';
+import { renderHouse, initPicker, openPicker, emptySlots, slotCat, placeDetected, icon, fixSlots, migrateGrow, toggleTable, toggleUpgrade, togglePanel, setTune, tuneType, TUNE_MULTI, CAR_SLOTS, TUNE_TYPES, allRacks, RACK_SLOTS, securityTargets, STRUCT_MAX } from './houseview.js?v=20261219192943';
 
 const $ = (id) => document.getElementById(id);
 const KEY = 'rrauto:v1';
@@ -267,8 +267,23 @@ function apply(f) {
       const score = (t) => f.fuses.reduce((a, v, i) => a + (v === (st.slots[t.fk][t.fs + i] ?? null) ? 1 : 0), 0) + f.alarms.reduce((a, v, i) => a + (v === (st.slots[t.mk][t.ms + i] ?? null) ? 1 : 0), 0);
       const best = Math.max(...all.map(score)), top = all.filter((t) => score(t) === best);
       if (top.length > 1) { warn(`Système de sécurité : ${top.map((t) => t.name).join(' et ')} ont ${f.fuses.length} fusibles, remplis-le à la main`); return false; }
-      const t = top[0], n = setCells(st.slots[t.fk], t.fs, f.fuses) + setCells(st.slots[t.mk], t.ms, f.alarms);
+      const t = top[0], n = setCells(st.slots[t.fk], t.fs, f.fuses) + setCells(st.slots[t.mk], t.ms, f.alarms) + (t.fk === 'ffuse' && f.wire ? setCells(st.slots.fwire, 0, f.wire) : 0);
       if (n) log(`Système de sécurité (${t.name}) mis à jour`);
+      return n > 0;
+    }
+    case 'structs': {
+      // parcelle : les 2 places de structures supplémentaires telles qu'elles sont dans le jeu
+      if (!confirmed('sts', JSON.stringify(f.cells))) return false;
+      const n = setCells(st.slots.struct, 0, f.cells);
+      if (n) log('Structures de la parcelle : ' + (st.slots.struct.slice(0, STRUCT_MAX).filter(Boolean).map(name).join(', ') || 'aucune'));
+      if (f.cells.includes('?')) warn('Parcelle : une structure n\'est pas reconnue, choisis-la à la main');
+      return n > 0;
+    }
+    case 'growTables': {
+      const rooms = st.slots.struct.slice(0, STRUCT_MAX).filter((id) => id === 'grow_room').length;
+      if (!confirmed('gt', JSON.stringify(f.cells)) || rooms !== 1) return false;
+      const n = setCells(st.slots.gtable, 0, f.cells);
+      if (n) log('Salle de culture : tables mises à jour');
       return n > 0;
     }
     case 'struct': {

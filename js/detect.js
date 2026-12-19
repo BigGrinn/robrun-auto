@@ -1,10 +1,10 @@
 // Reconnaît l'écran affiché dans le jeu et en extrait les informations utiles.
-import { ZONES, slotBox, slotTier, looksLikeTree, findNodes, fitTree, cellState, cellIcon, sheetIcons, iconDistance, setOffset, panelOffset } from './vision.js?v=20261219192312';
-import { read, parseNumber, norm } from './ocr.js?v=20261219192312';
-import { BASE, NODES } from './data.js?v=20261219192312';
-import { HOUSES, houseByTier, fenceByTier } from './calc.js?v=20261219192312';
-import { CARGO } from './cargo.js?v=20261219192312';
-import { RACK_CAP, CAR_SLOTS } from './houseview.js?v=20261219192312';
+import { ZONES, slotBox, slotTier, looksLikeTree, findNodes, fitTree, cellState, cellIcon, sheetIcons, iconDistance, setOffset, panelOffset, cellPixels, placedDistance, PLACE_SCALES } from './vision.js?v=20261219192943';
+import { read, parseNumber, norm } from './ocr.js?v=20261219192943';
+import { BASE, NODES } from './data.js?v=20261219192943';
+import { HOUSES, houseByTier, fenceByTier } from './calc.js?v=20261219192943';
+import { CARGO } from './cargo.js?v=20261219192943';
+import { RACK_CAP, CAR_SLOTS } from './houseview.js?v=20261219192943';
 
 // ---------- cases d'inventaire ----------
 const CELL_X = [371, 495, 619];
@@ -45,9 +45,45 @@ function readPart(img, x, y, key, list) {
   return list.find((b) => tuneKey(b.id) === key && b.t === s.tier)?.id ?? '?';
 }
 const TUNE = BASE.filter((b) => b.s === 'tune');
-const DEF = BASE.filter((b) => b.s === 'fuse' || b.s === 'alarm');
+const DEF = BASE.filter((b) => b.s === 'fuse' || b.s === 'alarm' || b.s === 'wire');
 // capot : 2 rangées de 3 ; la 1re case (télécommande) n'est pas encore connue
 const HOOD = [[null, 'police_radio', 'racing_rotor'], ['ecu', 'turbo', 'intercooler']];
+// icônes des structures (robrun.info), dans l'ordre de assets/build.webp
+const BUILD_ICONS = ['car_garage', 'large_car_garage', 'car_lift', 'workshop', 'warehouse', 'grow_room', 'chem_lab', 'helipad'];
+let buildRefs = null;
+async function buildIcons() {
+  if (buildRefs) return buildRefs;
+  const im = new Image();
+  im.src = new URL('../assets/build.webp', import.meta.url).href;
+  await im.decode();
+  const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight;
+  const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0);
+  const all = x.getImageData(0, 0, c.width, c.height).data;
+  buildRefs = BUILD_ICONS.map((id, i) => {
+    // cadre de l'icône (pixels opaques) dans sa case de 96 px
+    let x0 = 96, y0 = 96, x1 = -1, y1 = -1;
+    for (let v = 0; v < 96; v++) for (let u = 0; u < 96; u++) if (all[(v * c.width + i * 96 + u) * 4 + 3] > 100) { x0 = Math.min(x0, u); x1 = Math.max(x1, u); y0 = Math.min(y0, v); y1 = Math.max(y1, v); }
+    return PLACE_SCALES.map((f) => {
+      const w = Math.round(48 * f), h = Math.round(w * (y1 - y0 + 1) / (x1 - x0 + 1));
+      const t = document.createElement('canvas'); t.width = w; t.height = h;
+      const tx = t.getContext('2d', { willReadFrequently: true });
+      tx.imageSmoothingQuality = 'high';
+      tx.drawImage(im, i * 96 + x0, y0, x1 - x0 + 1, y1 - y0 + 1, 0, 0, w, h);
+      return { w, h, data: tx.getImageData(0, 0, w, h).data };
+    });
+  });
+  return buildRefs;
+}
+// structure posée dans une case de la parcelle : null (vide), id, '?' ou '~'
+async function readStruct(img, x, y) {
+  const s = cellState(img, x, y);
+  if (s.state === 'empty') return null;
+  if (s.state !== 'filled') return '~';
+  const refs = await buildIcons(), cell = cellPixels(img, x, y);
+  const d = refs.map((r, i) => [placedDistance(cell, r), BUILD_ICONS[i]]).sort((a, b) => a[0] - b[0]);
+  if (globalThis.DEBUG_OCR) console.log('structure', x, y, d.slice(0, 3).map((e) => e[1] + ' ' + e[0].toFixed(1)).join(' · '));
+  return d[0][0] < 90 && d[1][0] - d[0][0] > 20 ? d[0][1] : '?';
+}
 const BUILD_KEYS = BASE.filter((b) => b.s === 'build').map((b) => ({ id: b.id, key: norm(b.fr) }));
 
 // Meubles et véhicules identifiables par le titre de leur panneau.
@@ -118,7 +154,8 @@ async function analyzePanel(frame, img, W, H, findings) {
       const fuses = [];
       for (let r = 0; r < rows; r++) for (const x of CELL_X) fuses.push(kind(cellState(img, x, 278 + r * 124.5), 'fuse'));
       const alarms = CELL_X.map((x) => kind(cellState(img, x, 278 + rows * 124.5 + 34), 'alarm'));
-      findings.push({ type: 'security', fuses, alarms });
+      const wire = [kind(cellState(img, CELL_X[0], 278 + rows * 124.5 + 34 + 124.5), 'wire')];
+      findings.push({ type: 'security', fuses, alarms, wire });
       return { screen: `Système de sécurité (${fuses.length} fusibles)`, findings };
     }
     // plan d'une structure : « PLAN DE STRUCTURE [LABORATOIRE DE CHIMIE] »
@@ -126,6 +163,11 @@ async function analyzePanel(frame, img, W, H, findings) {
       const inside = norm(((t.match(/\[(.*)\]?/) || [])[1] || t.slice(18)).replace(/\]/g, ''));
       const s = bestMatch(inside, BUILD_KEYS, 0.6);
       if (s) findings.push({ type: 'struct', id: s.id });
+      if (s?.id === 'grow_room' && similarity(norm((await read(frame, W, H, [368, 254, 620, 274], 'sub')).text), 'TABLES DE CULTURE') > 0.7) {
+        const cells = [];
+        for (let r = 0; r < 2; r++) for (const x of CELL_X) { const c = cellState(img, x, 278 + r * 124.5); cells.push(c.state === 'empty' ? null : c.state === 'filled' ? 'grow_table' : '~'); }
+        findings.push({ type: 'growTables', cells });
+      }
       return { screen: 'Plan de structure' + (s ? ' : ' + BASE.find((b) => b.id === s.id).fr : ''), findings };
     }
     if (similarity(t.slice(0, 17), 'PLAN DE LA MAISON') > 0.75) {
@@ -139,6 +181,7 @@ async function analyzePanel(frame, img, W, H, findings) {
       const h = ht >= 1 ? houseByTier(ht) : null, f = ft >= 0 ? fenceByTier(ft) : null;
       if (h) findings.push({ type: 'house', id: h.id });
       if (f) findings.push({ type: 'fence', id: f.id });
+      findings.push({ type: 'structs', cells: [await readStruct(img, 371, 437), await readStruct(img, 495, 437)] });
       return { screen: 'Parcelle de terrain', findings };
     }
     const amountTxt = (await read(frame, W, H, ZONES.panelAmount, 'money')).text;

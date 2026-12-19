@@ -1,9 +1,9 @@
 // Parcelle de terrain, plan de la maison, systèmes de sécurité et salle de culture,
 // présentés comme dans le jeu : des emplacements à cliquer, remplis avec l'icône de l'objet
 // sur la couleur de son niveau.
-import { BASE, NODES } from './data.js?v=20261219192312';
-import { CARGO } from './cargo.js?v=20261219192312';
-import { BASE_BY_ID, HOUSES, FENCES, ASSET_RATE, FULL_VALUE, CARGO_IDS } from './calc.js?v=20261219192312';
+import { BASE, NODES } from './data.js?v=20261219192943';
+import { CARGO } from './cargo.js?v=20261219192943';
+import { BASE_BY_ID, HOUSES, FENCES, ASSET_RATE, FULL_VALUE, CARGO_IDS } from './calc.js?v=20261219192943';
 
 const ROMAN = ['0', 'I', 'II', 'III', 'IV'];
 const money = (n) => (Math.round(n || 0)).toLocaleString('fr-FR').replace(/\u202f|\u00a0/g, ' ') + ' $';
@@ -52,6 +52,7 @@ export const SLOT_CATS = {
   ltupg: { label: 'Amélioration de la table', empty: 'Amélioration', accepts: (b) => b.id === 'lab_scales', manual: true },
   lfurn: { label: 'Mobilier', empty: 'Premiers secours', accepts: (b) => b.id === 'first_aid', manual: true },
   lrack: { label: 'Rayonnages', empty: 'Rayonnage', accepts: (b) => /^(rack|cage)_/.test(b.id), manual: true },
+  xcont: { label: 'Conteneurs', empty: 'Conteneur', accepts: (b) => /^(safe|stand)_/.test(b.id), manual: true },
   rcargo: { label: 'Contenu', empty: 'Vide', accepts: (b) => CARGO_IDS.has(b.id), manual: true },
   crow: { label: 'Sacs de coffre', empty: 'Sacs de coffre', accepts: (b) => /^trunk_/.test(b.id), manual: true },
   ccargo: { label: 'Porte-bagages', empty: 'Porte-bagages', accepts: (b) => /^cargo_rack_/.test(b.id), manual: true },
@@ -70,10 +71,18 @@ export const RACK_CAP = { rack_s: 6, rack_m: 9, rack_l: 12, cage_s: 6, cage_m: 9
 const RACK_BLOCK = 12;
 // rayonnages posés : ceux de la maison (blocs 0 et 1), puis celui de chaque laboratoire (bloc 2 + place de la structure)
 const HOUSE_RACKS = 2;
+// places des structures qui ont un plan (relevées en jeu) : meuble de premiers secours, conteneurs, rayonnages
+const STRUCT_RACKS = 2;
+const STRUCT_PLAN = { chem_lab: { lfurn: 1, xcont: 0, lrack: 1 }, grow_room: { lfurn: 1, xcont: 1, lrack: 2 } };
+const PER_STRUCT = { lfurn: 1, xcont: 1, lrack: STRUCT_RACKS };
+function structSpotOk(st, kind, i) {
+  const k = Math.floor(i / PER_STRUCT[kind]);
+  return i % PER_STRUCT[kind] < (STRUCT_PLAN[st.slots.struct[k]]?.[kind] || 0);
+}
 export function allRacks(st) {
   const out = [];
   st.slots.rack.slice(0, capacity(st, 'rack')).forEach((id, j) => { if (RACK_CAP[id]) out.push({ id, j, where: 'maison' }); });
-  st.slots.lrack.slice(0, STRUCT_SLOTS).forEach((id, k) => { if (RACK_CAP[id] && st.slots.struct[k] === 'chem_lab') out.push({ id, j: HOUSE_RACKS + k, where: 'labo' }); });
+  st.slots.lrack.slice(0, STRUCT_SLOTS * STRUCT_RACKS).forEach((id, i) => { if (RACK_CAP[id] && structSpotOk(st, 'lrack', i)) out.push({ id, j: HOUSE_RACKS + i, where: BASE_BY_ID.get(st.slots.struct[Math.floor(i / STRUCT_RACKS)]).fr.toLowerCase() }); });
   return out;
 }
 export const RACK_SLOTS = RACK_BLOCK;
@@ -141,8 +150,9 @@ export function capacity(st, kind, maxCap = false) {
   if (kind === 'sfuse') return STRUCT_SLOTS * SFUSE_BLOCK;
   if (kind === 'smod') return STRUCT_SLOTS * SMOD_BLOCK;
   if (kind === 'ctune') return TUNE_TYPES.length;
-  if (LAB_FURN[kind] || kind === 'lfurn' || kind === 'lrack') return STRUCT_SLOTS;
-  if (kind === 'rcargo') return (HOUSE_RACKS + STRUCT_SLOTS) * RACK_BLOCK;
+  if (LAB_FURN[kind]) return STRUCT_SLOTS;
+  if (PER_STRUCT[kind]) return STRUCT_SLOTS * PER_STRUCT[kind];
+  if (kind === 'rcargo') return (HOUSE_RACKS + STRUCT_SLOTS * STRUCT_RACKS) * RACK_BLOCK;
   if (LAB_UPG[kind]) return STRUCT_SLOTS * LAB_UPG[kind].types.length;
   if (kind === 'crow' || kind === 'ccargo') return CAR_SLOTS[st.slots.car[0]]?.[kind] ?? 0;
   if (kind === 'struct') return STRUCT_SLOTS;
@@ -286,7 +296,8 @@ function rackSlotOk(st, kind, i) {
   return !!r && i % RACK_BLOCK < RACK_CAP[r.id];
 }
 function labSlotOk(st, kind, i) {
-  if (LAB_FURN[kind] || kind === 'lfurn' || kind === 'lrack') return st.slots.struct[i] === 'chem_lab';
+  if (LAB_FURN[kind]) return st.slots.struct[i] === 'chem_lab';
+  if (PER_STRUCT[kind]) return structSpotOk(st, kind, i);
   const m = LAB_UPG[kind];
   if (!m) return true;
   const k = Math.floor(i / m.types.length);
@@ -310,6 +321,8 @@ export const STRUCT_MAX = STRUCT_SLOTS;
 // emplacements start .. start+n-1 d'une liste
 const block = (st, kind, label, start, n) => n ? `<p class="pl-sub">${label || SLOT_CATS[kind].label}</p>
     <div class="sl-grid${COMPACT.has(kind) ? ' compact' : ''}">${Array.from({ length: n }, (_, i) => slot(kind, start + i, st.slots[kind][start + i])).join('')}</div>` : '';
+// meuble, conteneurs et rayonnages d'une structure (k = sa place sur la parcelle)
+const structPlan = (st, k) => Object.keys(PER_STRUCT).map((kind) => block(st, kind, null, k * PER_STRUCT[kind], STRUCT_PLAN[st.slots.struct[k]]?.[kind] || 0)).join('');
 const growTables = (st, room) => `<p class="pl-sub">Tables de culture</p><div class="gt-list">${Array.from({ length: PER_ROOM.gtable }, (_, k) => growTable(st, room * PER_ROOM.gtable + k, k + 1)).join('')}</div>`;
 const OPEN_KEY = 'rrauto:open-panels';
 const openPanels = new Set((() => { try { return JSON.parse(localStorage.getItem(OPEN_KEY)) || []; } catch { return []; } })());
@@ -373,7 +386,7 @@ export function renderHouse(st) {
     out.push(panel('Laboratoire de chimie' + (labs.length > 1 ? ' ' + (j + 1) : ''), LAB.map((m) => {
       const n = m.types.length, has = st.slots[m.kind][k];
       return block(st, m.kind, m.label, k, 1) + (has ? block(st, m.upg, SLOT_CATS[m.upg].label, k * n, n) : '');
-    }).join('') + block(st, 'lfurn', null, k, 1) + block(st, 'lrack', null, k, 1), 'Les améliorations apparaissent une fois le meuble posé.'));
+    }).join('') + structPlan(st, k), 'Les améliorations apparaissent une fois le meuble posé.'));
   });
   st.slots.struct.slice(0, STRUCT_SLOTS).forEach((id, k) => {
     if (!STRUCT_FUSES[id]) return;
@@ -383,7 +396,7 @@ export function renderHouse(st) {
   const rooms = growRooms(st);
   for (let r = 0; r < rooms; r++) {
     out.push(panel('Salle de culture' + (rooms > 1 ? ' ' + (r + 1) : ''),
-      growTables(st, r),
+      growTables(st, r) + structPlan(st, st.slots.struct.slice(0, STRUCT_SLOTS).map((id, k) => (id === 'grow_room' ? k : -1)).filter((k) => k >= 0)[r]),
       `${PER_ROOM.gtable} tables au plus. Ouvre une table (▾) pour choisir ses améliorations et ses ${TBL_BUSH} buissons.`));
   }
   const el = document.getElementById('plans');

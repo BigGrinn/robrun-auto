@@ -382,3 +382,40 @@ export function iconDistance(cellSig, ref) {
   }
   return s / (SIG * SIG * 3) + 40 * Math.abs(Math.log(cellSig.ar / ref.ar));
 }
+
+// Icône centrée dans une case (structures de la parcelle) : on fait glisser l'icône de référence,
+// à plusieurs tailles, sur la case réduite à 48×48, et on garde l'écart le plus petit.
+const PS = 48;
+export const PLACE_SCALES = [0.78, 0.84, 0.9, 0.96];
+export function cellPixels(img, x0, y0, size = 119) {
+  const { x, y, w, h } = toPx(img.width, img.height, [x0, y0, x0 + size, y0 + size]);
+  const d = img.data, W = img.width, out = new Float32Array(PS * PS * 3);
+  for (let v = 0; v < PS; v++) for (let u = 0; u < PS; u++) {
+    const xa = x + Math.floor(u * w / PS), xb = x + Math.max(Math.floor((u + 1) * w / PS), Math.floor(u * w / PS) + 1);
+    const ya = y + Math.floor(v * h / PS), yb = y + Math.max(Math.floor((v + 1) * h / PS), Math.floor(v * h / PS) + 1);
+    let r = 0, g = 0, b = 0, n = 0;
+    for (let yy = ya; yy < yb; yy++) for (let xx = xa; xx < xb; xx++) { const k = (yy * W + xx) * 4; r += d[k]; g += d[k + 1]; b += d[k + 2]; n++; }
+    const o = (v * PS + u) * 3; out[o] = r / n; out[o + 1] = g / n; out[o + 2] = b / n;
+  }
+  return out;
+}
+// tpl : [{ w, h, data }] (une image RGBA par taille de PLACE_SCALES, largeur = taille × 48)
+export function placedDistance(cell, tpl) {
+  let best = Infinity;
+  for (const t of tpl) {
+    for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) {
+      const ox = ((PS - t.w) >> 1) + dx, oy = ((PS - t.h) >> 1) + dy;
+      if (ox < 0 || oy < 0 || ox + t.w > PS || oy + t.h > PS) continue;
+      let s = 0, n = 0;
+      for (let j = 0; j < t.h; j++) for (let i = 0; i < t.w; i++) {
+        const k = (j * t.w + i) * 4, a = t.data[k + 3] / 255;
+        if (a <= 0.5) continue;
+        const o = ((oy + j) * PS + ox + i) * 3;
+        for (let c = 0; c < 3; c++) s += Math.abs(a * (t.data[k + c] - cell[o + c]));
+        n++;
+      }
+      if (n && s / n < best) best = s / n;
+    }
+  }
+  return best;
+}
