@@ -1,9 +1,9 @@
 // Parcelle de terrain, plan de la maison, systèmes de sécurité et salle de culture,
 // présentés comme dans le jeu : des emplacements à cliquer, remplis avec l'icône de l'objet
 // sur la couleur de son niveau.
-import { BASE, NODES } from './data.js?v=20261219001005';
-import { CARGO } from './cargo.js?v=20261219001005';
-import { BASE_BY_ID, HOUSES, FENCES, ASSET_RATE, FULL_VALUE, CARGO_IDS } from './calc.js?v=20261219001005';
+import { BASE, NODES } from './data.js?v=20261219001514';
+import { CARGO } from './cargo.js?v=20261219001514';
+import { BASE_BY_ID, HOUSES, FENCES, ASSET_RATE, FULL_VALUE, CARGO_IDS } from './calc.js?v=20261219001514';
 
 const ROMAN = ['0', 'I', 'II', 'III', 'IV'];
 const money = (n) => (Math.round(n || 0)).toLocaleString('fr-FR').replace(/\u202f|\u00a0/g, ' ') + ' $';
@@ -241,7 +241,7 @@ function growTable(st, t, num) {
   const bushes = Array.from({ length: TBL_BUSH }, (_, j) => st.slots.gbush[t * TBL_BUSH + j]);
   const nb = bushes.filter(Boolean).length, on = upg.filter(Boolean);
   const sum = id ? `<b>Table ${num}</b><small>${on.length ? on.map((b) => esc(b.fr)).join(' · ') : 'Aucune amélioration'} — ${nb}/${TBL_BUSH} buissons</small>`
-    : `<b>Table ${num}</b><small>Emplacement libre : clique sur la case pour poser une table</small>`;
+    : `<b>Table ${num}</b><small>Libre</small>`;
   const body = open ? `<div class="gt-body">
       <p class="pl-sub">Améliorations <small>(1 de chaque au plus)</small></p>
       <div class="gt-upgs">${UPGRADES.map((b, k) => `<button type="button" class="gt-upg${upg[k] ? ' on' : ''}" data-gup="${t}:${k}" title="${esc(b.fr)} · ${money(b.p)} (compté ${money(b.p * ASSET_RATE)})">
@@ -339,7 +339,31 @@ export function renderHouse(st) {
       growTables(st, r),
       `${PER_ROOM.gtable} tables au plus. Ouvre une table (▾) pour choisir ses améliorations et ses ${TBL_BUSH} buissons.`));
   }
-  document.getElementById('plans').innerHTML = out.join('');
+  const el = document.getElementById('plans');
+  el.innerHTML = out.join('');
+  layoutPlans(el);
+}
+// disposition en colonnes serrées : chaque panneau va dans la colonne la moins haute, dans l'ordre
+const PLAN_MIN = 340, PLAN_GAP = 12;
+function layoutPlans(el) {
+  const panels = [...el.querySelectorAll('.plan')];
+  panels.forEach((p, i) => { if (p.dataset.i == null) p.dataset.i = i; });
+  panels.sort((a, b) => a.dataset.i - b.dataset.i);
+  const n = colsFor(el);
+  el.dataset.cols = n;
+  watchPlans(el);
+  const cols = Array.from({ length: n }, () => { const c = document.createElement('div'); c.className = 'plan-col'; el.appendChild(c); return c; });
+  const old = [...el.querySelectorAll(':scope > .plan-col')].filter((c) => !cols.includes(c));
+  for (const p of panels) cols.reduce((a, c) => (c.offsetHeight < a.offsetHeight ? c : a)).appendChild(p);
+  old.forEach((c) => c.remove());
+}
+// la largeur réelle n'est connue qu'une fois la page en place : on refait les colonnes quand elle change
+const colsFor = (el) => Math.max(1, Math.floor((el.clientWidth + PLAN_GAP) / (PLAN_MIN + PLAN_GAP)));
+let watched = null;
+function watchPlans(el) {
+  if (watched === el || typeof ResizeObserver === 'undefined') return;
+  watched = el;
+  new ResizeObserver(() => { if (+el.dataset.cols !== colsFor(el)) layoutPlans(el); }).observe(el);
 }
 
 // ---------- fenêtre de choix ----------

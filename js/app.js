@@ -1,10 +1,10 @@
-import { NODES, BASE, BRANCHES } from './data.js?v=20261219001005';
-import { compute, BASE_BY_ID, HOUSES } from './calc.js?v=20261219001005';
+import { NODES, BASE, BRANCHES } from './data.js?v=20261219001514';
+import { compute, BASE_BY_ID, HOUSES } from './calc.js?v=20261219001514';
 const HOUSE_OK = new Set(HOUSES.map((h) => h.id));
-import { analyze } from './detect.js?v=20261219001005';
-import { initOcr } from './ocr.js?v=20261219001005';
-import { mountTree, updateTree } from './treeview.js?v=20261219001005';
-import { renderHouse, initPicker, openPicker, emptySlots, slotCat, placeDetected, icon, fixSlots, migrateGrow, toggleTable, toggleUpgrade, setTune, tuneType, TUNE_MULTI, CAR_SLOTS } from './houseview.js?v=20261219001005';
+import { analyze } from './detect.js?v=20261219001514';
+import { initOcr } from './ocr.js?v=20261219001514';
+import { mountTree, updateTree } from './treeview.js?v=20261219001514';
+import { renderHouse, initPicker, openPicker, emptySlots, slotCat, placeDetected, icon, fixSlots, migrateGrow, toggleTable, toggleUpgrade, setTune, tuneType, TUNE_MULTI, CAR_SLOTS } from './houseview.js?v=20261219001514';
 
 const $ = (id) => document.getElementById(id);
 const KEY = 'rrauto:v1';
