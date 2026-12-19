@@ -1,0 +1,20 @@
+import { createRequire } from 'module';
+const { chromium } = createRequire(process.env.GROOT + '/')('playwright');
+const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1400, height: 1000 } });
+p.on('pageerror', (e) => console.log('ERR', e.message));
+await p.goto('http://localhost:8765/');
+await p.evaluate(() => localStorage.setItem('rrauto:v1', JSON.stringify({ house: 'small_house', slots: { rack: ['rack_s', 'cage_l'] } })));
+await p.reload(); await p.waitForTimeout(400);
+const sums = async () => ['#sumMoney', '#sumAssets'].map(async (s) => s + ' ' + await p.textContent(s));
+console.log('places :', await p.$$eval('.plan', (pl) => pl.filter((x) => /Contenu des rayonnages/.test(x.textContent)).map((x) => [...x.querySelectorAll('.pl-sub')].map((s) => s.textContent + ' → ' + s.nextElementSibling.querySelectorAll('[data-slot="rcargo"]').length).join(' | '))));
+await p.click('[data-slot="rcargo"][data-n="0"]');
+console.log('groupes :', await p.$$eval('.picker .pk-group', (e) => e.map((x) => x.textContent).join(', ')), '| options', await p.$$eval('.picker [data-pick]', (e) => e.filter((x) => x.dataset.pick).length));
+await p.click('.picker [data-pick="hard_crystal_3"]');
+await p.click('[data-slot="rcargo"][data-n="12"]'); await p.click('.picker [data-pick="cargo_statue_1"]');
+await p.click('[data-slot="rcargo"][data-n="23"]'); await p.click('.picker [data-pick="bush_mature_2"]');
+console.log('rempli :', ...(await Promise.all(await sums())), '|', await p.textContent('#counted'));
+const pl = await p.$$('.plan'); for (const x of pl) if ((await x.$eval('.pl-title', (t) => t.textContent)) === 'Contenu des rayonnages') await x.screenshot({ path: process.argv[2] + '/racks.png' });
+// grande armoire → petit rayonnage : la place 12 (index 23) n'existe plus
+await p.click('[data-slot="rack"][data-n="1"]'); await p.click('.picker [data-pick="rack_s"]');
+console.log('armoire réduite :', ...(await Promise.all(await sums())));
+await b.close();

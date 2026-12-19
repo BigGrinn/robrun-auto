@@ -2,11 +2,16 @@
 // 500 000 $ comptés = 1 an (le reste en dessous ne compte pas).
 // Argent, recherches, buissons et cargaisons : 100 %. Biens achetés : 40 % du prix d'achat.
 // Plafond : 40 ans par État (+10 ans si la dette de Lenny est payée), 1 200 ans par personnage.
-import { NODES, BASE } from './data.js?v=20261219000552';
-import { slotItems } from './houseview.js?v=20261219000552';
+import { NODES, BASE } from './data.js?v=20261219001005';
+import { CARGO } from './cargo.js?v=20261219001005';
+import { slotItems } from './houseview.js?v=20261219001005';
 
 export const YEAR_COST = 500000, STATE_CAP = 40, LENNY_YEARS = 10, LIFETIME_CAP = 1200, ASSET_RATE = 0.4;
 export const BASE_BY_ID = new Map(BASE.map((b) => [b.id, b]));
+// cargaisons des rayonnages (les buissons y sont déjà, avec la même valeur)
+for (const c of CARGO) if (!BASE_BY_ID.has(c.id)) BASE_BY_ID.set(c.id, { id: c.id, g: 'cargo', s: 'cargo', p: c.v, t: c.t, fr: c.fr, en: c.en });
+export const CARGO_IDS = new Set(CARGO.map((c) => c.id));
+export const FULL_VALUE = (b) => b?.s === 'bush' || b?.s === 'cargo' || b?.s === 'goods';
 
 export const HOUSES = BASE.filter((b) => b.s === 'house' && !b.leak); // Caravane, Petite maison (le manoir n'est qu'une fuite, pas encore en jeu)
 export const FENCES = BASE.filter((b) => b.s === 'fence');           // t0..t3
@@ -26,9 +31,9 @@ export function compute(st) {
   if (st.fence) add(st.fence);
   for (const [id, q] of Object.entries(st.items)) add(id, q);
   let bushes = 0; // buissons posés : comptés à 100 %
-  if (st.slots) for (const id of slotItems(st)) { const b = BASE_BY_ID.get(id); if (b?.s === 'bush') bushes += b.p || 0; else add(id); }
+  if (st.slots) for (const id of slotItems(st)) { const b = BASE_BY_ID.get(id); if (FULL_VALUE(b)) bushes += b.p || 0; else add(id); }
   assets += st.extraAssets || 0;
-  const goods = (st.extraGoods || 0) + bushes; // buissons, cargaisons (100 %)
+  const goods = (st.extraGoods || 0) + bushes; // buissons et cargaisons posés + saisie libre (100 %)
 
   const counted = money + research + goods + Math.floor(assets * ASSET_RATE);
   const raw = Math.floor(counted / YEAR_COST);

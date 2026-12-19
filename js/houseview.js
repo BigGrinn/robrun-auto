@@ -1,10 +1,11 @@
 // Parcelle de terrain, plan de la maison, systèmes de sécurité et salle de culture,
 // présentés comme dans le jeu : des emplacements à cliquer, remplis avec l'icône de l'objet
 // sur la couleur de son niveau.
-import { BASE, NODES } from './data.js?v=20261219000552';
-import { BASE_BY_ID, HOUSES, FENCES, ASSET_RATE } from './calc.js?v=20261219000552';
+import { BASE, NODES } from './data.js?v=20261219001005';
+import { CARGO } from './cargo.js?v=20261219001005';
+import { BASE_BY_ID, HOUSES, FENCES, ASSET_RATE, FULL_VALUE, CARGO_IDS } from './calc.js?v=20261219001005';
 
-const ROMAN = ['0', 'I', 'II', 'III'];
+const ROMAN = ['0', 'I', 'II', 'III', 'IV'];
 const money = (n) => (Math.round(n || 0)).toLocaleString('fr-FR').replace(/\u202f|\u00a0/g, ' ') + ' $';
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -49,6 +50,7 @@ export const SLOT_CATS = {
   lrupg: { label: 'Améliorations du réacteur', empty: 'Amélioration', accepts: (b) => ['engine', 'thermometer', 'converter'].includes(b.id), manual: true },
   lfupg: { label: 'Améliorations du congélateur', empty: 'Amélioration', accepts: (b) => ['evaporator', 'coolant'].includes(b.id), manual: true },
   ltupg: { label: 'Amélioration de la table', empty: 'Amélioration', accepts: (b) => b.id === 'lab_scales', manual: true },
+  rcargo: { label: 'Contenu', empty: 'Vide', accepts: (b) => CARGO_IDS.has(b.id), manual: true },
   crow: { label: 'Sacs de coffre', empty: 'Sacs de coffre', accepts: (b) => /^trunk_/.test(b.id), manual: true },
   ccargo: { label: 'Porte-bagages', empty: 'Porte-bagages', accepts: (b) => /^cargo_rack_/.test(b.id), manual: true },
   ctune: { label: 'Améliorations de la voiture', empty: 'Amélioration', accepts: (b) => b.s === 'tune', manual: true },
@@ -61,6 +63,9 @@ export const LAB = [
 ];
 const LAB_UPG = Object.fromEntries(LAB.map((m) => [m.upg, m]));
 const LAB_FURN = Object.fromEntries(LAB.map((m) => [m.kind, m]));
+// places de cargaison de chaque rayonnage (robrun.info) ; chaque rayonnage a un bloc de 12 places
+export const RACK_CAP = { rack_s: 6, rack_m: 9, rack_l: 12, cage_s: 6, cage_m: 9, cage_l: 12 };
+const RACK_BLOCK = 12;
 // coffre de chaque voiture (robrun.info) : places pour les sacs de coffre (rangées) et les porte-bagages (cargaison)
 export const CAR_SLOTS = {
   longhorn_van: { crow: 2, ccargo: 3 }, fukurou_tensa: { crow: 1, ccargo: 1 }, royal_e: { crow: 1, ccargo: 1 },
@@ -126,6 +131,7 @@ export function capacity(st, kind, maxCap = false) {
   if (kind === 'smod') return STRUCT_SLOTS * SMOD_BLOCK;
   if (kind === 'ctune') return TUNE_TYPES.length;
   if (LAB_FURN[kind]) return STRUCT_SLOTS;
+  if (kind === 'rcargo') return capacity(st, 'rack') * RACK_BLOCK;
   if (LAB_UPG[kind]) return STRUCT_SLOTS * LAB_UPG[kind].types.length;
   if (kind === 'crow' || kind === 'ccargo') return CAR_SLOTS[st.slots.car[0]]?.[kind] ?? 0;
   if (kind === 'struct') return STRUCT_SLOTS;
@@ -138,7 +144,7 @@ export function capacity(st, kind, maxCap = false) {
 export function slotItems(st) {
   const out = [];
   for (const kind of Object.keys(SLOT_CATS)) (st.slots[kind] || []).slice(0, capacity(st, kind, true)).forEach((id, i) => {
-    if (id && (tableOf(kind, i) == null || tableHas(st, tableOf(kind, i))) && (kind !== 'ctune' || (st.slots.car[0] && !TUNE_MULTI.has(i))) && structSlotOk(st, kind, i) && labSlotOk(st, kind, i)) out.push(id);
+    if (id && (tableOf(kind, i) == null || tableHas(st, tableOf(kind, i))) && (kind !== 'ctune' || (st.slots.car[0] && !TUNE_MULTI.has(i))) && structSlotOk(st, kind, i) && labSlotOk(st, kind, i) && rackSlotOk(st, kind, i)) out.push(id);
   });
   return out;
 }
@@ -181,10 +187,13 @@ export function migrateGrow(st) {
 }
 
 // icônes des biens : assets/base.webp (robruncalc.com), dans l'ordre de BASE ; le fil barbelé vient de l'arbre
+const CARGO_SPRITE = new Map(CARGO.map((c, i) => [c.id, i]));
 const BASE_SPRITE = new Map(BASE.slice(0, 129).map((b, i) => [b.id, i]));
 export function icon(id) {
   const k = BASE_SPRITE.get(id);
   if (k != null) return `<i class="sl-ic base" style="--c:${k % 16};--r:${Math.floor(k / 16)}"></i>`;
+  const c = CARGO_SPRITE.get(id);
+  if (c != null) return `<i class="sl-ic cargo" style="--c:${c % 16};--r:${Math.floor(c / 16)}"></i>`;
   const n = ICON_NODE[id];
   if (n == null) {
     const b = BASE_BY_ID.get(id);
@@ -201,7 +210,7 @@ function slot(kind, index, id) {
   const b = id ? BASE_BY_ID.get(id) : null;
   if (!b) return `<button type="button" class="sl empty" data-slot="${kind}" data-n="${index}" title="Emplacement libre : clique pour choisir">
       <span class="sl-box"></span><span class="sl-lbl">${EMPTY[kind] || slotType(curSt, kind, index).empty}</span></button>`;
-  const full = b.s === 'bush' ? 'compté à 100 %' : 'compté ' + money(b.p * ASSET_RATE);
+  const full = FULL_VALUE(b) ? 'compté à 100 %' : 'compté ' + money(b.p * ASSET_RATE);
   return `<button type="button" class="sl t${b.t}" data-slot="${kind}" data-n="${index}" title="${esc(b.fr)} · ${money(b.p)} (${full})">
       ${icon(id)}<b class="sl-rn">${ROMAN[b.t]}</b><span class="sl-name">${esc(short(b))}</span></button>`;
 }
@@ -259,6 +268,12 @@ export function setTune(st, k, id) {
   while (arr.length && !arr[arr.length - 1]) arr.pop();
 }
 // meuble de labo : compté si la structure à cette place est un laboratoire ; amélioration : si son meuble est posé
+// une cargaison compte si son rayonnage est posé et a cette place
+function rackSlotOk(st, kind, i) {
+  if (kind !== 'rcargo') return true;
+  const j = Math.floor(i / RACK_BLOCK);
+  return j < capacity(st, 'rack') && i % RACK_BLOCK < (RACK_CAP[st.slots.rack[j]] || 0);
+}
 function labSlotOk(st, kind, i) {
   if (LAB_FURN[kind]) return st.slots.struct[i] === 'chem_lab';
   const m = LAB_UPG[kind];
@@ -288,6 +303,12 @@ export function renderHouse(st) {
   if (house) {
     const g = '';
     out.push(panel(`Plan de la maison [${esc(house.fr)}]`, section(st, 'furn') + section(st, 'cont') + section(st, 'rack'), g));
+    const racks = st.slots.rack.slice(0, capacity(st, 'rack')).map((id, j) => [id, j]).filter(([id]) => RACK_CAP[id]);
+    if (racks.length) {
+      out.push(panel('Contenu des rayonnages', racks.map(([id, j]) => block(st, 'rcargo',
+        `${esc(BASE_BY_ID.get(id).fr)} <small>(${RACK_CAP[id]} places · ${money(st.slots.rcargo.slice(j * RACK_BLOCK, j * RACK_BLOCK + RACK_CAP[id]).reduce((a, x) => a + (x ? BASE_BY_ID.get(x)?.p || 0 : 0), 0))})</small>`,
+        j * RACK_BLOCK, RACK_CAP[id])).join(''), 'Les cargaisons comptent à 100 % de leur valeur.'));
+    }
     const car = st.slots.car[0] ? BASE_BY_ID.get(st.slots.car[0]) : null;
     out.push(panel(`Véhicule${car ? ` [${esc(car.fr)}]` : ''}`, `<p class="pl-sub">Voiture</p><div class="sl-grid">${slot('car', 0, st.slots.car[0])}</div>`
       + (car ? `<p class="pl-sub">Améliorations <small>(une de chaque type)</small></p><div class="sl-grid">${TUNE_TYPES.map((_, k) => TUNE_MULTI.has(k) ? '' : slot('ctune', k, st.slots.ctune[k])).join('')}</div>`
@@ -341,16 +362,24 @@ const OTHER_GROUPS = [
   ['Titres de terrain', (b) => b.s === 'docs'],
 ];
 export function openPicker(kind, n, current) {
+  const ALL = [...BASE_BY_ID.values()];
+  if (kind === 'rcargo') {
+    const by = (t) => CARGO.map((c) => ({ ...BASE_BY_ID.get(c.id), fr: c.fr, t: c.t })).filter((b) => b.t === t).sort((a, b) => b.p - a.p || a.fr.localeCompare(b.fr));
+    return showPicker(kind, n, current, 'Cargaison', [['Exotique', by(4)], ['Légendaire', by(3)], ['Épique', by(2)], ['Peu commun', by(1)]]);
+  }
   const groups = kind === 'other' ? OTHER_GROUPS.map(([label, f]) => [label, BASE.filter((b) => b.p && !slotCat(b.id) && b.s !== 'house' && b.s !== 'fence' && f(b))])
     : [['', kind === 'house' ? BASE.filter((b) => b.s === 'house') : kind === 'fence' ? FENCES : BASE.filter((b) => !b.leak && slotType(curSt, kind, n).accepts(b))]];
   const title = kind === 'house' ? 'Maison' : kind === 'fence' ? 'Clôture' : kind === 'other' ? 'Ajouter un bien' : kind === 'furn' ? 'Mobilier : ' + slotType(curSt, kind, n).empty.toLowerCase() : kind === 'ctune' || LAB_UPG[kind] ? 'Amélioration : ' + slotType(curSt, kind, n).empty.toLowerCase() : SLOT_CATS[kind].label;
+  showPicker(kind, n, current, title, groups);
+}
+function showPicker(kind, n, current, title, groups) {
   dlg.dataset.kind = kind; dlg.dataset.n = n;
   dlg.innerHTML = `<div class="pk-head"><h3>${title}</h3><button type="button" class="pk-close" aria-label="Fermer">✕</button></div>
     ${groups.map(([label, list]) => `${label ? `<p class="pk-group">${label}</p>` : ''}<div class="pk-grid">${list.map((b) => `<button type="button" class="pk-opt${b.id === current ? ' cur' : ''}${b.leak ? ' soon' : ''}"${b.leak ? ' disabled title="Pas encore dans le jeu"' : ` data-pick="${b.id}"`}>${b.leak ? '<span class="pk-soon">SOON</span>' : ''}
         <span class="sl t${b.t}">${icon(b.id)}<b class="sl-rn">${ROMAN[b.t]}</b></span>
         <span class="pk-txt"><strong>${esc(b.fr)}${b.s === 'bush' ? ' ' + ROMAN[b.t] : ''}</strong>
-          <small>${b.s === 'bush' ? 'Valeur' : 'Prix d\'achat'} ${b.p ? money(b.p) : 'inconnu'}</small>
-          <small>Compté : ${!b.p ? '—' : b.s === 'bush' ? money(b.p) + ' (100 %)' : money(b.p * ASSET_RATE)}</small></span>
+          <small>${FULL_VALUE(b) ? 'Valeur' : 'Prix d\'achat'} ${b.p ? money(b.p) : 'inconnu'}</small>
+          <small>Compté : ${!b.p ? '—' : FULL_VALUE(b) ? money(b.p) + ' (100 %)' : money(b.p * ASSET_RATE)}</small></span>
       </button>`).join('')}</div>`).join('')}
     ${current ? '<button type="button" class="btn ghost pk-clear" data-pick="">Vider l\'emplacement</button>' : ''}`;
   dlg.showModal();
