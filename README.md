@@ -29,6 +29,7 @@ OCR : Tesseract.js (Apache-2.0), fichiers dans `vendor/tesseract/`.
 ## Crédits
 
 - Icônes des livraisons et des biens (`assets/icons.webp`, `assets/base.webp`) : [robruncalc.com](https://robruncalc.com/fr/). Les icônes du fil barbelé et les polaroïds (`assets/cards/`) sont découpés dans des captures du jeu.
+- Icônes des cargaisons (`assets/cargo.webp`), valeurs des cargaisons, places des rayonnages, des voitures et fusibles des bâtiments : [robrun.info](https://robrun.info/fr/).
 - Images du jeu : ROB RUN © Kefir. Outil de fan non officiel.
 
 ## Mise à jour du site
