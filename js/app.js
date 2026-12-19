@@ -1,10 +1,10 @@
-import { NODES, BASE, BRANCHES } from './data.js?v=20261219001514';
-import { compute, BASE_BY_ID, HOUSES } from './calc.js?v=20261219001514';
+import { NODES, BASE, BRANCHES } from './data.js?v=20261219001839';
+import { compute, BASE_BY_ID, HOUSES } from './calc.js?v=20261219001839';
 const HOUSE_OK = new Set(HOUSES.map((h) => h.id));
-import { analyze } from './detect.js?v=20261219001514';
-import { initOcr } from './ocr.js?v=20261219001514';
-import { mountTree, updateTree } from './treeview.js?v=20261219001514';
-import { renderHouse, initPicker, openPicker, emptySlots, slotCat, placeDetected, icon, fixSlots, migrateGrow, toggleTable, toggleUpgrade, setTune, tuneType, TUNE_MULTI, CAR_SLOTS } from './houseview.js?v=20261219001514';
+import { analyze } from './detect.js?v=20261219001839';
+import { initOcr } from './ocr.js?v=20261219001839';
+import { mountTree, updateTree } from './treeview.js?v=20261219001839';
+import { renderHouse, initPicker, openPicker, emptySlots, slotCat, placeDetected, icon, fixSlots, migrateGrow, toggleTable, toggleUpgrade, togglePanel, setTune, tuneType, TUNE_MULTI, CAR_SLOTS } from './houseview.js?v=20261219001839';
 
 const $ = (id) => document.getElementById(id);
 const KEY = 'rrauto:v1';
@@ -106,6 +106,8 @@ function bindUi() {
       openPicker(k, n, k === 'house' || k === 'fence' ? st[k] : st.slots[k][n]);
       return;
     }
+    const pl = e.target.closest('[data-pl]');
+    if (pl) { togglePanel(pl.dataset.pl); render(); return; }
     const g = e.target.closest('[data-gt]');
     if (g) { toggleTable(+g.dataset.gt); render(); return; }
     const u = e.target.closest('[data-gup]');

@@ -1,6 +1,7 @@
 import { createRequire } from 'module';
 const { chromium } = createRequire(process.env.GROOT + '/')('playwright');
 const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1300, height: 900 } });
+await p.addInitScript(() => localStorage.setItem('rrauto:open-panels', '["*"]'));
 p.on('pageerror', (e) => console.log('ERR', e.message));
 await p.goto('http://localhost:8765/');
 await p.evaluate(() => localStorage.setItem('rrauto:v1', JSON.stringify({ house: 'small_house', slots: { furn: ['first_aid', 'lab_table', 'collection_table'] } })));

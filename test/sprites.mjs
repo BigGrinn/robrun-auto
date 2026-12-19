@@ -4,6 +4,7 @@ import { createRequire } from 'module'; import fs from 'fs';
 const { chromium } = createRequire(process.env.GROOT + '/')('playwright');
 const files = fs.readdirSync('test/caps').filter((f) => /^(t\d+|1[2-9])\./.test(f) && !f.startsWith('t36') && !f.startsWith('16'));
 const b = await chromium.launch(); const p = await b.newPage();
+await p.addInitScript(() => localStorage.setItem('rrauto:open-panels', '["*"]'));
 p.on('pageerror', (e) => console.log('ERR', e.message));
 await p.goto('http://localhost:8765/test/harness.html'); await p.waitForFunction('window.ready');
 const res = await p.evaluate(async (files) => {

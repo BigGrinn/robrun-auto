@@ -1,6 +1,7 @@
 import { createRequire } from 'module';
 const { chromium } = createRequire(process.env.GROOT + '/')('playwright');
 const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1300, height: 1000 } });
+await p.addInitScript(() => localStorage.setItem('rrauto:open-panels', '["*"]'));
 p.on('pageerror', (e) => console.log('ERR', e.message)); p.on('console', (m) => m.type() === 'error' && console.log('CONSOLE', m.text()));
 await p.goto('http://localhost:8765/');
 await p.evaluate(() => localStorage.setItem('rrauto:v1', JSON.stringify({ house: 'small_house', fence: 'mesh_fence', items: { safe_m: 1, rack_s: 1, royal_e: 1 }, slots: { furn: ['collection_table'], cont: [null, null, null, null, null, null, 'safe_s'], rack: [], struct: ['grow_room'], hfuse: ['fuse_2','fuse_1','fuse_1'], ffuse: ['fuse_1'], fwire: ['barbed_wire_2'], gtable: ['grow_table'], gupg: ['fan'], gbush: ['bush_mature_2'] } })));

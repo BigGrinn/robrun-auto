@@ -3,6 +3,7 @@ import { createRequire } from 'module';
 const { chromium } = createRequire(process.env.GROOT + '/')('playwright');
 const seq = process.argv.length > 2 ? process.argv.slice(2) : ['5.webp', '1.webp', '16.webp', '9.webp', '20.webp', '4.webp', '8.webp'];
 const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1280, height: 900 } });
+await p.addInitScript(() => localStorage.setItem('rrauto:open-panels', '["*"]'));
 p.on('pageerror', (e) => console.log('ERR', e.message));
 await p.addInitScript(() => {
   const c = document.createElement('canvas'); c.width = 1439; c.height = 1079;

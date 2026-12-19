@@ -3,6 +3,7 @@ import { createRequire } from 'module'; import fs from 'fs';
 const { chromium } = createRequire(process.env.GROOT + '/')('playwright');
 const files = fs.readdirSync('test/caps').filter((f) => /^t(2\d|3[0-5])\./.test(f));
 const b = await chromium.launch(); const p = await b.newPage();
+await p.addInitScript(() => localStorage.setItem('rrauto:open-panels', '["*"]'));
 await p.goto('http://localhost:8765/test/harness.html'); await p.waitForFunction('window.ready');
 const out = await p.evaluate(async (files) => {
   const res = [];

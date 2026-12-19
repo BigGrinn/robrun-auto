@@ -1,9 +1,9 @@
 // Parcelle de terrain, plan de la maison, systèmes de sécurité et salle de culture,
 // présentés comme dans le jeu : des emplacements à cliquer, remplis avec l'icône de l'objet
 // sur la couleur de son niveau.
-import { BASE, NODES } from './data.js?v=20261219001514';
-import { CARGO } from './cargo.js?v=20261219001514';
-import { BASE_BY_ID, HOUSES, FENCES, ASSET_RATE, FULL_VALUE, CARGO_IDS } from './calc.js?v=20261219001514';
+import { BASE, NODES } from './data.js?v=20261219001839';
+import { CARGO } from './cargo.js?v=20261219001839';
+import { BASE_BY_ID, HOUSES, FENCES, ASSET_RATE, FULL_VALUE, CARGO_IDS } from './calc.js?v=20261219001839';
 
 const ROMAN = ['0', 'I', 'II', 'III', 'IV'];
 const money = (n) => (Math.round(n || 0)).toLocaleString('fr-FR').replace(/\u202f|\u00a0/g, ' ') + ' $';
@@ -211,7 +211,7 @@ function slot(kind, index, id) {
   if (!b) return `<button type="button" class="sl empty" data-slot="${kind}" data-n="${index}" title="Emplacement libre : clique pour choisir">
       <span class="sl-box"></span><span class="sl-lbl">${EMPTY[kind] || slotType(curSt, kind, index).empty}</span></button>`;
   const full = FULL_VALUE(b) ? 'compté à 100 %' : 'compté ' + money(b.p * ASSET_RATE);
-  return `<button type="button" class="sl t${b.t}" data-slot="${kind}" data-n="${index}" title="${esc(b.fr)} · ${money(b.p)} (${full})">
+  return `<button type="button" class="sl t${b.t}" data-v="${Math.round(FULL_VALUE(b) ? b.p || 0 : (b.p || 0) * ASSET_RATE)}" data-slot="${kind}" data-n="${index}" title="${esc(b.fr)} · ${money(b.p)} (${full})">
       ${icon(id)}<b class="sl-rn">${ROMAN[b.t]}</b><span class="sl-name">${esc(short(b))}</span></button>`;
 }
 // room : numéro de la salle de culture (ses emplacements sont un bloc à part dans la liste)
@@ -291,7 +291,34 @@ function structSlotOk(st, kind, i) {
 const block = (st, kind, label, start, n) => n ? `<p class="pl-sub">${label || SLOT_CATS[kind].label}</p>
     <div class="sl-grid${COMPACT.has(kind) ? ' compact' : ''}">${Array.from({ length: n }, (_, i) => slot(kind, start + i, st.slots[kind][start + i])).join('')}</div>` : '';
 const growTables = (st, room) => `<p class="pl-sub">Tables de culture</p><div class="gt-list">${Array.from({ length: PER_ROOM.gtable }, (_, k) => growTable(st, room * PER_ROOM.gtable + k, k + 1)).join('')}</div>`;
-const panel = (title, body, note) => `<div class="plan"><h3 class="pl-title">${title}</h3>${body}${note ? `<p class="pl-empty">${note}</p>` : ''}</div>`;
+const OPEN_KEY = 'rrauto:open-panels';
+const openPanels = new Set((() => { try { return JSON.parse(localStorage.getItem(OPEN_KEY)) || []; } catch { return []; } })());
+export function togglePanel(key) {
+  if (openPanels.has(key)) openPanels.delete(key); else openPanels.add(key);
+  try { localStorage.setItem(OPEN_KEY, JSON.stringify([...openPanels])); } catch { /* stockage indisponible */ }
+}
+const panel = (title, body, note) => {
+  const text = title.replace(/<[^>]+>/g, ''), key = /^Système de sécurité/.test(text) ? text : text.replace(/\s*\[.*\]$/, '');
+  const open = openPanels.has(key) || openPanels.has('*');
+  return `<div class="plan${open ? '' : ' collapsed'}"><div class="pl-head"><h3 class="pl-title">${title}</h3>
+    <button type="button" class="pl-tog" data-pl="${esc(key)}" aria-expanded="${open}">${open ? 'Réduire ▴' : 'Tout afficher ▾'}</button></div>
+    <p class="pl-sum"></p>${body}${note ? `<p class="pl-empty">${note}</p>` : ''}</div>`;
+};
+// résumé des panneaux réduits : nombre d'objets posés et valeur comptée
+function summarize(el) {
+  for (const p of el.querySelectorAll('.plan.collapsed')) {
+    // parties sans rien de posé : titre et cases cachés
+    for (const sub of p.querySelectorAll('.pl-sub')) {
+      const next = sub.nextElementSibling;
+      if (next && !next.querySelector('.sl[data-v]')) { sub.classList.add('none'); next.classList.add('none'); }
+    }
+    const filled = [...p.querySelectorAll('.sl[data-v]')];
+    const v = filled.reduce((a, s) => a + +s.dataset.v, 0);
+    p.querySelector('.pl-sum').textContent = filled.length
+      ? `${filled.length} objet${filled.length > 1 ? 's' : ''} posé${filled.length > 1 ? 's' : ''} · ${money(v)} comptés`
+      : 'Rien de posé : clique sur « Tout afficher » pour remplir.';
+  }
+}
 
 export function renderHouse(st) {
   curSt = st;
@@ -341,6 +368,7 @@ export function renderHouse(st) {
   }
   const el = document.getElementById('plans');
   el.innerHTML = out.join('');
+  summarize(el);
   layoutPlans(el);
 }
 // disposition en colonnes serrées : chaque panneau va dans la colonne la moins haute, dans l'ordre

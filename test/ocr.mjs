@@ -2,6 +2,7 @@ import { createRequire } from 'module';
 const { chromium } = createRequire(process.env.GROOT + '/')('playwright');
 const cases = process.argv.length > 2 ? process.argv.slice(2).map(a => a.split(':')) : [];
 const b = await chromium.launch(); const p = await b.newPage();
+await p.addInitScript(() => localStorage.setItem('rrauto:open-panels', '["*"]'));
 p.on('console', m => console.log('[page]', m.text())); p.on('pageerror', e => console.log('ERR', e.message));
 await p.goto('http://localhost:8765/test/ocr.html'); await p.waitForFunction('window.ready');
 for (const [f, z, k] of cases) {

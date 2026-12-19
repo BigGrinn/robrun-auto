@@ -4,6 +4,7 @@ const { chromium } = createRequire(process.env.GROOT + '/')('playwright');
 const URL_ = process.env.SITE || 'https://biggrinn.github.io/robrun-auto/';
 const seq = process.argv.slice(2);
 const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1280, height: 900 } });
+await p.addInitScript(() => localStorage.setItem('rrauto:open-panels', '["*"]'));
 p.on('pageerror', (e) => console.log('ERR', e.message)); p.on('console', (m) => { if (m.type() === 'error') console.log('console.error', m.text()); });
 await p.addInitScript(() => {
   const c = document.createElement('canvas'); c.width = 1439; c.height = 1079;

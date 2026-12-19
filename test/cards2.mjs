@@ -2,6 +2,7 @@ import { createRequire } from 'module'; import fs from 'fs';
 const { chromium } = createRequire(process.env.GROOT + '/')('playwright');
 const files = ['t22.webp','t23.webp','t24.webp','t25.webp','t30.webp','t31.webp','t32.webp','t33.webp','t34.webp','t35.webp'];
 const b = await chromium.launch(); const p = await b.newPage();
+await p.addInitScript(() => localStorage.setItem('rrauto:open-panels', '["*"]'));
 await p.goto('http://localhost:8765/test/harness.html'); await p.waitForFunction('window.ready');
 const out = await p.evaluate(async (files) => {
   const r = {};

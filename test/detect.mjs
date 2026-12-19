@@ -1,6 +1,7 @@
 import { createRequire } from 'module'; import fs from 'fs';
 const { chromium } = createRequire(process.env.GROOT + '/')('playwright');
 const b = await chromium.launch(); const p = await b.newPage();
+await p.addInitScript(() => localStorage.setItem('rrauto:open-panels', '["*"]'));
 p.on('console', m => console.log('  ', m.text())); p.on('pageerror', e => console.log('ERR', e.message));
 await p.goto('http://localhost:8765/test/detect.html'); await p.waitForFunction('window.ready');
 const files = fs.readdirSync('test/caps').sort((a, b) => parseInt(a) - parseInt(b));

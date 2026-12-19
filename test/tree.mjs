@@ -1,6 +1,7 @@
 import { createRequire } from 'module'; const { chromium } = createRequire('/opt/node22/lib/node_modules/')('playwright');
 const files = process.argv.slice(2);
 const b = await chromium.launch(); const p = await b.newPage();
+await p.addInitScript(() => localStorage.setItem('rrauto:open-panels', '["*"]'));
 p.on('console', m => console.log('[page]', m.text()));
 await p.goto('http://localhost:8765/test/harness.html'); await p.waitForFunction('window.ready');
 for (const f of files) {
