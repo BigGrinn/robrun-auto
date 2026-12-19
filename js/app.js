@@ -1,10 +1,10 @@
-import { NODES, BASE, BRANCHES } from './data.js?v=20261219191426';
-import { compute, BASE_BY_ID, HOUSES } from './calc.js?v=20261219191426';
+import { NODES, BASE, BRANCHES } from './data.js?v=20261219192312';
+import { compute, BASE_BY_ID, HOUSES } from './calc.js?v=20261219192312';
 const HOUSE_OK = new Set(HOUSES.map((h) => h.id));
-import { analyze } from './detect.js?v=20261219191426';
-import { initOcr } from './ocr.js?v=20261219191426';
-import { mountTree, updateTree } from './treeview.js?v=20261219191426';
-import { renderHouse, initPicker, openPicker, emptySlots, slotCat, placeDetected, icon, fixSlots, migrateGrow, toggleTable, toggleUpgrade, togglePanel, setTune, tuneType, TUNE_MULTI, CAR_SLOTS, TUNE_TYPES, allRacks, RACK_SLOTS, securityTargets, STRUCT_MAX } from './houseview.js?v=20261219191426';
+import { analyze } from './detect.js?v=20261219192312';
+import { initOcr } from './ocr.js?v=20261219192312';
+import { mountTree, updateTree } from './treeview.js?v=20261219192312';
+import { renderHouse, initPicker, openPicker, emptySlots, slotCat, placeDetected, icon, fixSlots, migrateGrow, toggleTable, toggleUpgrade, togglePanel, setTune, tuneType, TUNE_MULTI, CAR_SLOTS, TUNE_TYPES, allRacks, RACK_SLOTS, securityTargets, STRUCT_MAX } from './houseview.js?v=20261219192312';
 
 const $ = (id) => document.getElementById(id);
 const KEY = 'rrauto:v1';
@@ -261,8 +261,8 @@ function apply(f) {
     }
     case 'security': {
       if (!confirmed('sec', JSON.stringify(f))) return false;
-      const all = securityTargets(st).filter((t) => t.n === f.fuses.length);
-      if (!all.length) { warn(`Système de sécurité à ${f.fuses.length} fusibles : aucun bâtiment de ta base n'en a autant`); return false; }
+      const all = securityTargets(st).filter((t) => (f.partial ? t.n > f.fuses.length : t.n === f.fuses.length));
+      if (!all.length) { warn(`Système de sécurité à ${f.partial ? 'plus de ' : ''}${f.fuses.length} fusibles : aucun bâtiment de ta base n'en a autant (vérifie ta maison et ta clôture)`); return false; }
       // plusieurs bâtiments possibles : celui dont les cases enregistrées ressemblent le plus à l'écran
       const score = (t) => f.fuses.reduce((a, v, i) => a + (v === (st.slots[t.fk][t.fs + i] ?? null) ? 1 : 0), 0) + f.alarms.reduce((a, v, i) => a + (v === (st.slots[t.mk][t.ms + i] ?? null) ? 1 : 0), 0);
       const best = Math.max(...all.map(score)), top = all.filter((t) => score(t) === best);

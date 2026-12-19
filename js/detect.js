@@ -1,10 +1,10 @@
 // Reconnaît l'écran affiché dans le jeu et en extrait les informations utiles.
-import { ZONES, slotBox, slotTier, looksLikeTree, findNodes, fitTree, cellState, cellIcon, sheetIcons, iconDistance } from './vision.js?v=20261219191426';
-import { read, parseNumber, norm } from './ocr.js?v=20261219191426';
-import { BASE, NODES } from './data.js?v=20261219191426';
-import { HOUSES, houseByTier, fenceByTier } from './calc.js?v=20261219191426';
-import { CARGO } from './cargo.js?v=20261219191426';
-import { RACK_CAP, CAR_SLOTS } from './houseview.js?v=20261219191426';
+import { ZONES, slotBox, slotTier, looksLikeTree, findNodes, fitTree, cellState, cellIcon, sheetIcons, iconDistance, setOffset, panelOffset } from './vision.js?v=20261219192312';
+import { read, parseNumber, norm } from './ocr.js?v=20261219192312';
+import { BASE, NODES } from './data.js?v=20261219192312';
+import { HOUSES, houseByTier, fenceByTier } from './calc.js?v=20261219192312';
+import { CARGO } from './cargo.js?v=20261219192312';
+import { RACK_CAP, CAR_SLOTS } from './houseview.js?v=20261219192312';
 
 // ---------- cases d'inventaire ----------
 const CELL_X = [371, 495, 619];
@@ -34,7 +34,7 @@ async function readCargo(img, x, y) {
     if (d < bd) { second = bd; bd = d; best = c.id; } else if (d < second) second = d;
   });
   if (globalThis.DEBUG_OCR) console.log('cargaison', x, y, s.tier, best, bd.toFixed(1), second.toFixed(1));
-  return bd < 22 && second - bd > 3 ? best : '?';
+  return bd < 35 && second - bd >= 4 ? best : '?';
 }
 // pièce posée : celle du type donné au niveau lu (couleur du fond)
 const tuneKey = (id) => id.replace(/_\d$/, '');
@@ -82,7 +82,18 @@ export async function analyze(frame, img) {
   const W = frame.width, H = frame.height;
   const findings = [];
 
+  setOffset(0, 0);
   if (looksLikeTree(img)) return analyzeTree(frame, img);
+  // panneau de gauche légèrement décalé (fenêtre partagée) : on se cale sur son titre
+  const off = panelOffset(img);
+  if (off) setOffset(off.dx, off.dy);
+  const r = await analyzePanel(frame, img, W, H, findings);
+  setOffset(0, 0);
+  if (r) return r;
+  return analyzeOther(frame, img, W, H, findings);
+}
+
+async function analyzePanel(frame, img, W, H, findings) {
 
   // 1) Panneau de gauche (coffre, meuble, maison, terrain, voiture…)
   const t = norm((await read(frame, W, H, ZONES.panelTitle, 'text')).text);
@@ -95,8 +106,15 @@ export async function analyze(frame, img) {
         const y = 278 + k * 124.5;
         if (similarity(norm((await read(frame, W, H, [368, y + 6, 600, y + 31], 'sub')).text), 'MODULES SPECIAUX') > 0.7) rows = k;
       }
-      if (!rows) return { screen: 'Système de sécurité (fais défiler jusqu\'aux modules spéciaux)', findings };
       const kind = (s, b) => (s.state === 'empty' ? null : s.state !== 'filled' ? '~' : DEF.find((x) => x.s === b && x.t === s.tier)?.id ?? '?');
+      if (!rows) {
+        // liste qui défile (petite maison : 27 fusibles) : si on est en haut, on lit les 4 premières rangées
+        if (similarity(norm((await read(frame, W, H, [368, 254, 620, 274], 'sub')).text), 'AMELIORATION DE LA DEFENSE') < 0.7) return { screen: 'Système de sécurité (remonte en haut de la liste)', findings };
+        const fuses = [];
+        for (let r = 0; r < 4; r++) for (const x of CELL_X) fuses.push(kind(cellState(img, x, 278 + r * 124.5), 'fuse'));
+        findings.push({ type: 'security', fuses, alarms: [], partial: true });
+        return { screen: 'Système de sécurité (12 premiers fusibles : fais défiler pour la suite)', findings };
+      }
       const fuses = [];
       for (let r = 0; r < rows; r++) for (const x of CELL_X) fuses.push(kind(cellState(img, x, 278 + r * 124.5), 'fuse'));
       const alarms = CELL_X.map((x) => kind(cellState(img, x, 278 + rows * 124.5 + 34), 'alarm'));
@@ -158,6 +176,10 @@ export async function analyze(frame, img) {
     }
   }
 
+  return null;
+}
+
+async function analyzeOther(frame, img, W, H, findings) {
   // 2) Bureau de blanchiment : espèces stockées + compte bancaire
   const lt = norm((await read(frame, W, H, ZONES.launderTitle, 'text')).text);
   if (similarity(lt, 'BUREAU DE BLANCHIMENT') > 0.7) {

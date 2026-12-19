@@ -23,7 +23,12 @@ const SLOT_COLS = [[371, 490], [495, 614], [619, 738]];
 // Lignes : sections « Structures de base » / « Structures supplémentaires » etc.
 export const SLOT_ROWS = { first: [278, 398], second: [437, 556], third: [596, 715] };
 
+// Décalage du panneau de gauche (unités de référence) : selon la façon dont la fenêtre est partagée,
+// l'image peut être décalée de quelques pixels. Mesuré sur le titre du panneau (panelOffset).
+let OFF_X = 0, OFF_Y = 0;
+export function setOffset(dx = 0, dy = 0) { OFF_X = dx; OFF_Y = dy; }
 export function toPx(W, H, [x0, y0, x1, y1]) {
+  x0 += OFF_X; x1 += OFF_X; y0 += OFF_Y; y1 += OFF_Y;
   const s = H / REF_H;
   return {
     x: Math.round(W - (REF_W - x0) * s),
@@ -31,6 +36,21 @@ export function toPx(W, H, [x0, y0, x1, y1]) {
     w: Math.max(1, Math.round((x1 - x0) * s)),
     h: Math.max(1, Math.round((y1 - y0) * s)),
   };
+}
+
+// titre blanc du panneau de gauche : bas des lettres à y = 240,5 et début à x = 369 sur une capture de référence
+export function panelOffset(img) {
+  const s = img.height / REF_H, ox = img.width - REF_W * s, d = img.data, W = img.width;
+  const X0 = Math.round(ox + 352 * s), X1 = Math.round(ox + 560 * s), Y0 = Math.round(212 * s), Y1 = Math.round(256 * s);
+  const white = (x, y) => { const k = (y * W + x) * 4; return Math.min(d[k], d[k + 1], d[k + 2]) > 200; };
+  let bottom = -1;
+  for (let y = Y0; y < Y1; y++) { let n = 0; for (let x = X0; x < X1; x++) if (white(x, y)) n++; if (n >= 3) bottom = y; }
+  if (bottom < 0) return null;
+  let left = -1;
+  for (let x = X0; x < X1 && left < 0; x++) { let n = 0; for (let y = Math.max(Y0, bottom - Math.round(16 * s)); y <= bottom; y++) if (white(x, y)) n++; if (n >= 2) left = x; }
+  if (left < 0) return null;
+  const dx = (left - ox) / s - 369, dy = bottom / s - 240.5;
+  return Math.abs(dx) <= 15 && Math.abs(dy) <= 15 ? { dx: Math.round(dx), dy: Math.round(dy) } : null;
 }
 
 export function slotBox(col, row) {
