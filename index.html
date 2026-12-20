@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ROB RUN : calculateur de peine automatique</title>
 <meta name="description" content="Partage ta fenêtre ROB RUN : l'argent, la maison, les véhicules et la peine se remplissent tout seuls. Tout est analysé dans ton navigateur.">
-<link rel="stylesheet" href="css/style.css?v=20261219194303">
+<link rel="stylesheet" href="css/style.css?v=20261220201018">
 </head>
 <body>
 <header class="top">
@@ -35,12 +35,13 @@
         <p class="muted">Clique sur « Partager ma fenêtre » et choisis la fenêtre ROB RUN. Ensuite, ouvre tes coffres, ton bureau de blanchiment, le plan de ta maison, ta parcelle, tes voitures, l'arbre des Livraisons et l'écran Autorité : tout se remplit tout seul.</p>
       </div>
       <button id="share" class="btn primary" type="button">Partager ma fenêtre</button>
+      <button id="snap" class="btn ghost" type="button" hidden title="Enregistre l'image que le site reçoit, pour me l'envoyer si une lecture ne marche pas">Enregistrer l'image reçue</button>
     </div>
     <div class="live-body">
       <video id="video" muted playsinline hidden></video>
       <div class="status">
         <p><span id="dot" class="dot"></span> <span id="status">Pas de partage en cours.</span></p>
-        <p class="muted small">Écran reconnu : <strong id="screen">—</strong></p>
+        <p class="muted small">Écran reconnu : <strong id="screen">—</strong> <span id="frameSize"></span></p>
         <ol id="log" class="log"></ol>
       </div>
     </div>
@@ -102,6 +103,6 @@
 </main>
 
 <script src="vendor/tesseract/tesseract.min.js"></script>
-<script type="module" src="js/app.js?v=20261219194303"></script>
+<script type="module" src="js/app.js?v=20261220201018"></script>
 </body>
 </html>

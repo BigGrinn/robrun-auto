@@ -1,10 +1,10 @@
-import { NODES, BASE, BRANCHES } from './data.js?v=20261219194303';
-import { compute, BASE_BY_ID, HOUSES } from './calc.js?v=20261219194303';
+import { NODES, BASE, BRANCHES } from './data.js?v=20261220201018';
+import { compute, BASE_BY_ID, HOUSES } from './calc.js?v=20261220201018';
 const HOUSE_OK = new Set(HOUSES.map((h) => h.id));
-import { analyze } from './detect.js?v=20261219194303';
-import { initOcr } from './ocr.js?v=20261219194303';
-import { mountTree, updateTree } from './treeview.js?v=20261219194303';
-import { renderHouse, initPicker, openPicker, emptySlots, slotCat, placeDetected, icon, fixSlots, migrateGrow, toggleTable, toggleUpgrade, togglePanel, setTune, tuneType, TUNE_MULTI, CAR_SLOTS, TUNE_TYPES, allRacks, RACK_SLOTS, securityTargets, STRUCT_MAX } from './houseview.js?v=20261219194303';
+import { analyze } from './detect.js?v=20261220201018';
+import { initOcr } from './ocr.js?v=20261220201018';
+import { mountTree, updateTree } from './treeview.js?v=20261220201018';
+import { renderHouse, initPicker, openPicker, emptySlots, slotCat, placeDetected, icon, fixSlots, migrateGrow, toggleTable, toggleUpgrade, togglePanel, setTune, tuneType, TUNE_MULTI, CAR_SLOTS, TUNE_TYPES, allRacks, RACK_SLOTS, securityTargets, STRUCT_MAX } from './houseview.js?v=20261220201018';
 
 const $ = (id) => document.getElementById(id);
 const KEY = 'rrauto:v1';
@@ -117,6 +117,15 @@ function bindUi() {
   });
   $('reset').addEventListener('click', () => { if (confirm('Tout effacer ?')) { st = blank(); render(); } });
   $('share').addEventListener('click', toggleShare);
+  // image de test : exactement ce que le site reçoit du partage, à envoyer en cas de souci
+  $('snap').addEventListener('click', () => {
+    if (!canvas.width) return;
+    const a = document.createElement('a');
+    a.download = `robrun-auto-${canvas.width}x${canvas.height}-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.png`;
+    a.href = canvas.toDataURL('image/png');
+    a.click();
+    log(`Image enregistrée (${canvas.width}×${canvas.height}, écran : ${$('screen').textContent})`);
+  });
 }
 
 // ---------- lecture de l'écran ----------
@@ -145,6 +154,7 @@ async function toggleShare() {
   v.srcObject = stream; await v.play();
   stream.getVideoTracks()[0].addEventListener('ended', stopShare);
   $('share').textContent = 'Arrêter le partage';
+  $('snap').hidden = false;
   setStatus('Chargement de la lecture de texte…', true);
   await initOcr();
   setStatus('Partage en cours : ouvre tes coffres, ta maison, ta parcelle…', true);
@@ -156,6 +166,7 @@ function stopShare() {
   if (stream) stream.getTracks().forEach((t) => t.stop());
   stream = null;
   $('share').textContent = 'Partager ma fenêtre';
+  $('snap').hidden = true; $('frameSize').textContent = '';
   setStatus('Pas de partage en cours.');
   $('screen').textContent = '—';
 }
@@ -170,6 +181,7 @@ async function tick() {
     const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
     const { screen, findings } = await analyze(canvas, img);
     $('screen').textContent = screen || '—';
+    $('frameSize').textContent = `· image ${canvas.width}×${canvas.height}`;
     if (!findings.some((f) => f.type === 'container')) lastContainer = null;
     let changed = false;
     for (const f of findings) changed = apply(f) || changed;
