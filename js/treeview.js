@@ -1,6 +1,6 @@
 // Arbre de Lenny dessiné comme dans le jeu : polaroïds des branches, cases avec icônes, liaisons.
 // Les coordonnées sont celles de l'arbre du jeu (unités de data.js), affichées 1:1 puis zoomées.
-import { NODES, BRANCHES } from './data.js?v=20261221101020';
+import { NODES, BRANCHES } from './data.js?v=20261221101041';
 
 const ROMAN = ['', 'I', 'II', 'III'];
 const SIDE = 50.6, HALF = SIDE / 2;
@@ -51,7 +51,6 @@ export function mountTree(el, onToggle) {
   root.classList.add('tv');
   root.innerHTML = `<div class="tv-in"></div>
     <div class="tv-tools"><button type="button" data-z="in" title="Zoomer">+</button><button type="button" data-z="out" title="Dézoomer">−</button><button type="button" data-z="fit" title="Tout voir">⤢</button></div>
-    <div class="tv-legend"><span><i class="lg learned"></i>Apprise</span><span><i class="lg avail"></i>Disponible</span><span><i class="lg locked"></i>Verrouillée</span><span><i class="lg hidden">?</i>Cachée (peine trop faible)</span></div>
     <div class="tv-tip" hidden></div>`;
   inner = root.querySelector('.tv-in');
   tip = root.querySelector('.tv-tip');
@@ -75,7 +74,7 @@ export function mountTree(el, onToggle) {
     const br = BRANCHES.find((b) => b.k === k);
     const img = document.createElement('img');
     img.className = 'tv-card' + (k === 'lenny' ? ' lenny' : '');
-    img.src = `assets/cards/${k}.webp?v=20261221101020`; img.alt = br ? br.fr : 'Lenny';
+    img.src = `assets/cards/${k}.webp?v=20261221101041`; img.alt = br ? br.fr : 'Lenny';
     img.draggable = false;
     Object.assign(img.style, { left: x0 + 'px', top: y0 + 'px', width: (x1 - x0) + 'px', height: (y1 - y0) + 'px' });
     inner.appendChild(img);
