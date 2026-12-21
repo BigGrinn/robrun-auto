@@ -1,9 +1,9 @@
 // Parcelle de terrain, plan de la maison, systèmes de sécurité et salle de culture,
 // présentés comme dans le jeu : des emplacements à cliquer, remplis avec l'icône de l'objet
 // sur la couleur de son niveau.
-import { BASE, NODES } from './data.js?v=20261221133613';
-import { CARGO } from './cargo.js?v=20261221133613';
-import { BASE_BY_ID, HOUSES, FENCES, ASSET_RATE, FULL_VALUE, CARGO_IDS } from './calc.js?v=20261221133613';
+import { BASE, NODES } from './data.js?v=20261221133908';
+import { CARGO } from './cargo.js?v=20261221133908';
+import { BASE_BY_ID, HOUSES, FENCES, ASSET_RATE, FULL_VALUE, CARGO_IDS } from './calc.js?v=20261221133908';
 
 const ROMAN = ['0', 'I', 'II', 'III', 'IV'];
 const money = (n) => (Math.round(n || 0)).toLocaleString('fr-FR').replace(/\u202f|\u00a0/g, ' ') + ' $';
@@ -509,9 +509,9 @@ export const UPG_GROUPS = [
 export const isUpgrade = (b) => !!b && UPG_GROUPS.some(([, f]) => f(b));
 export function openPicker(kind, n, current) {
   const ALL = [...BASE_BY_ID.values()];
-  if (kind === 'rcargo') {
+  if (kind === 'rcargo' || kind === 'cargo') {
     const by = (t) => CARGO.map((c) => ({ ...BASE_BY_ID.get(c.id), fr: c.fr, t: c.t })).filter((b) => b.t === t).sort((a, b) => b.p - a.p || a.fr.localeCompare(b.fr));
-    return showPicker(kind, n, current, 'Cargaison', [['Exotique', by(4)], ['Légendaire', by(3)], ['Épique', by(2)], ['Peu commun', by(1)]]);
+    return showPicker(kind, n, current, kind === 'cargo' ? 'Ajouter une cargaison' : 'Cargaison', [['Exotique', by(4)], ['Légendaire', by(3)], ['Épique', by(2)], ['Peu commun', by(1)]]);
   }
   const groups = kind === 'upg' ? UPG_GROUPS.map(([label, f]) => [label, BASE.filter((b) => b.p && f(b))])
     : kind === 'other' ? OTHER_GROUPS.map(([label, f]) => [label, BASE.filter((b) => b.p && f(b))])

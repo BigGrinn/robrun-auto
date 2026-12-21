@@ -1,0 +1,14 @@
+import { createRequire } from 'module';
+const { chromium } = createRequire(process.env.GROOT + '/')('playwright');
+const b = await chromium.launch(); const p = await b.newPage();
+p.on('pageerror', (e) => console.log('ERR', e.message));
+await p.goto('http://localhost:8765/');
+await p.evaluate(() => localStorage.setItem('rrauto:v1', JSON.stringify({ extraGoods: 99999, research: [], items: {}, containers: [], slots: {}, growV: 2 })));
+await p.reload();
+console.log('case cargaisons présente :', !!(await p.$('#extraGoods')), '| compté', await p.textContent('#counted'));
+await p.click('#addCargo');
+console.log(await p.textContent('.picker h3'), '|', await p.$$eval('.picker .pk-group', (l) => l.map((x) => x.textContent).join(' / ')), '|', await p.$$eval('.picker [data-pick]', (l) => l.length), 'choix');
+await p.click('.picker [data-pick="hard_crystal_2"]');
+await p.click('#addCargo'); await p.click('.picker [data-pick="hard_crystal_2"]');
+console.log('cargaisons :', await p.$$eval('#cargos .item', (l) => l.map((x) => x.textContent.replace(/\s+/g, ' ').trim()).join(' | ')), '| compté', await p.textContent('#counted'));
+await b.close();

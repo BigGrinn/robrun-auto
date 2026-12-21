@@ -1,10 +1,10 @@
-import { NODES, BASE, BRANCHES } from './data.js?v=20261221133613';
-import { compute, BASE_BY_ID, HOUSES } from './calc.js?v=20261221133613';
+import { NODES, BASE, BRANCHES } from './data.js?v=20261221133908';
+import { compute, BASE_BY_ID, HOUSES, CARGO_IDS } from './calc.js?v=20261221133908';
 const HOUSE_OK = new Set(HOUSES.map((h) => h.id));
-import { analyze, resetCalibration, calibInfo } from './detect.js?v=20261221133613';
-import { initOcr } from './ocr.js?v=20261221133613';
-import { mountTree, updateTree } from './treeview.js?v=20261221133613';
-import { renderHouse, initPicker, openPicker, emptySlots, slotCat, placeDetected, icon, fixSlots, migrateGrow, toggleTable, toggleUpgrade, togglePanel, clearPanel, isUpgrade, renderVehicles, clearCar, MAX_CARS, CAR_BLOCK, setTune, tuneType, TUNE_MULTI, CAR_SLOTS, TUNE_TYPES, allRacks, RACK_SLOTS, securityTargets, STRUCT_MAX } from './houseview.js?v=20261221133613';
+import { analyze, resetCalibration, calibInfo } from './detect.js?v=20261221133908';
+import { initOcr } from './ocr.js?v=20261221133908';
+import { mountTree, updateTree } from './treeview.js?v=20261221133908';
+import { renderHouse, initPicker, openPicker, emptySlots, slotCat, placeDetected, icon, fixSlots, migrateGrow, toggleTable, toggleUpgrade, togglePanel, clearPanel, isUpgrade, renderVehicles, clearCar, MAX_CARS, CAR_BLOCK, setTune, tuneType, TUNE_MULTI, CAR_SLOTS, TUNE_TYPES, allRacks, RACK_SLOTS, securityTargets, STRUCT_MAX } from './houseview.js?v=20261221133908';
 
 const $ = (id) => document.getElementById(id);
 const KEY = 'rrauto:v1';
@@ -23,6 +23,7 @@ function load() {
   try {
     const o = JSON.parse(localStorage.getItem(KEY));
     if (o) {
+      o.extraGoods = 0; // ancienne case « Cargaisons et autres buissons », remplacée par la liste des cargaisons
       const s = { ...blank(), ...o, research: new Set(o.research || []), growV: o.growV, slots: { ...emptySlots(), ...(o.slots || {}) } };
       // anciennes versions : meubles et structures rangés dans la liste des biens → emplacements
       // (les améliorations de tables de culture ajoutées dans Biens y restent)
@@ -61,7 +62,7 @@ function render() {
   $('sumAssetsCounted').textContent = money(r.assetsCounted);
   $('sumResearch').textContent = money(r.research);
 
-  for (const id of ['bank', 'launderStock', 'extraMoney', 'extraGoods', 'extraAssets']) {
+  for (const id of ['bank', 'launderStock', 'extraMoney', 'extraAssets']) {
     if (document.activeElement !== $(id)) $(id).value = st[id] ? money(st[id]).replace(' $', '') : '';
   }
   if (document.activeElement !== $('authority')) $('authority').value = st.authority ?? '';
@@ -82,8 +83,10 @@ function render() {
       <span class="qty"><button data-q="${id}" data-d="-1">−</button><b>${q}</b><button data-q="${id}" data-d="1">+</button></span></div>` : '';
   };
   const entries = Object.entries(st.items);
-  $('items').innerHTML = entries.filter(([id]) => !isUpgrade(BASE_BY_ID.get(id))).map(itemRow).join('');
+  const isCargo = (id) => CARGO_IDS.has(id);
+  $('items').innerHTML = entries.filter(([id]) => !isUpgrade(BASE_BY_ID.get(id)) && !isCargo(id)).map(itemRow).join('');
   $('upgrades').innerHTML = entries.filter(([id]) => isUpgrade(BASE_BY_ID.get(id))).map(itemRow).join('');
+  $('cargos').innerHTML = entries.filter(([id]) => isCargo(id)).map(itemRow).join('');
 
   updateTree(st);
   save();
@@ -100,7 +103,7 @@ const descendants = (i) => { const out = new Set([i]); let grew = true; while (g
 
 // ---------- événements de la page ----------
 function bindUi() {
-  for (const id of ['bank', 'launderStock', 'extraMoney', 'extraGoods', 'extraAssets']) {
+  for (const id of ['bank', 'launderStock', 'extraMoney', 'extraAssets']) {
     $(id).addEventListener('input', () => { st[id] = parseInput($(id).value); render(); });
     $(id).addEventListener('blur', render);
   }
@@ -109,6 +112,7 @@ function bindUi() {
   $('lenny').addEventListener('change', () => { st.lenny = $('lenny').checked; render(); });
   $('addBtn').addEventListener('click', () => openPicker('other', 0, null));
   $('addUpg').addEventListener('click', () => openPicker('upg', 0, null));
+  $('addCargo').addEventListener('click', () => openPicker('cargo', 0, null));
   document.addEventListener('click', (e) => {
     // poubelle : vide un panneau ou une partie de la page (après confirmation)
     const tr = e.target.closest('[data-clear]');
@@ -434,7 +438,7 @@ function warn(msg) { if (msg !== lastWarn) { lastWarn = msg; log(msg); } }
 // ---------- démarrage ----------
 mountTree($('tree'), toggleResearch);
 initPicker((kind, n, id) => {
-  if (kind === 'other' || kind === 'upg') { if (id) st.items[id] = (st.items[id] || 0) + 1; }
+  if (kind === 'other' || kind === 'upg' || kind === 'cargo') { if (id) st.items[id] = (st.items[id] || 0) + 1; }
   else if (kind === 'house' || kind === 'fence') st[kind] = id;
   else { if (kind === 'gtable') toggleTable(n, !!id); if (kind === 'car' && !id) clearCar(st, n); st.slots[kind][n] = id; for (let i = st.slots[kind].length - 1; i >= 0 && !st.slots[kind][i]; i--) st.slots[kind].length = i; }
   render();
