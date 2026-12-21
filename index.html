@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ROB RUN : calculateur de peine automatique</title>
 <meta name="description" content="Partage ta fenêtre ROB RUN : l'argent, la maison, les véhicules et la peine se remplissent tout seuls. Tout est analysé dans ton navigateur.">
-<link rel="stylesheet" href="css/style.css?v=20261221103821">
+<link rel="stylesheet" href="css/style.css?v=20261221104244">
 </head>
 <body>
 <header class="top">
@@ -41,15 +41,16 @@
       <video id="video" muted playsinline hidden></video>
       <div class="status">
         <p><span id="dot" class="dot"></span> <span id="status">Pas de partage en cours.</span></p>
+        <div hidden><!-- détails de la lecture, masqués (gardés pour le diagnostic) -->
         <p class="muted small">Écran reconnu : <strong id="screen">—</strong> <span id="frameSize"></span></p>
         <p class="muted small" id="calib" hidden></p>
         <details id="previewBox" class="preview" hidden><summary>Voir ce que le site lit</summary>
           <canvas id="preview" width="480" height="360"></canvas>
           <p class="muted small">Les cadres rouges sont les endroits lus sur la dernière image. Ils doivent tomber sur les titres et les cases du jeu.</p></details>
         <ol id="log" class="log"></ol>
+        </div>
       </div>
     </div>
-    <p class="muted small">Tout est analysé sur ton PC : aucune image ni vidéo n'est envoyée.</p>
   </section>
 
   <div class="grid">
@@ -110,6 +111,6 @@
 </main>
 
 <script src="vendor/tesseract/tesseract.min.js"></script>
-<script type="module" src="js/app.js?v=20261221103821"></script>
+<script type="module" src="js/app.js?v=20261221104244"></script>
 </body>
 </html>

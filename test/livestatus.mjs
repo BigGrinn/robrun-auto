@@ -1,0 +1,10 @@
+import { createRequire } from 'module';
+const { chromium } = createRequire(process.env.GROOT + '/')('playwright');
+const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1300, height: 600 } });
+p.on('pageerror', (e) => console.log('ERR', e.message));
+await p.addInitScript(() => { const c = document.createElement('canvas'); c.width = 1439; c.height = 1079;
+  navigator.mediaDevices.getDisplayMedia = async () => c.captureStream(5); });
+await p.goto('http://localhost:8765/'); await p.click('#share'); await p.waitForTimeout(1500);
+console.log('statut :', await p.textContent('#status'), '| visibles :', await p.isVisible('#screen'), await p.isVisible('#log'), await p.isVisible('#previewBox'), await p.isVisible('#calib'));
+await (await p.$('.live')).screenshot({ path: '/tmp/claude-0/s/804756647568/scratchpad/live.png' });
+await b.close();

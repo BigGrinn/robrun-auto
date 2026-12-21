@@ -87,7 +87,7 @@ input[type=text], select { width: 100%; background: var(--bg); color: var(--text
 .tv-card { position: absolute; object-fit: fill; box-shadow: 0 3px 10px rgba(0,0,0,.45); pointer-events: none; }
 .tv-card.lenny { box-shadow: 0 5px 16px rgba(0,0,0,.5); }
 .tn { position: absolute; width: 50.6px; height: 50.6px; padding: 0; margin: 0; border: 1.6px solid #232323; border-radius: 1px; background: #2c2c2c; cursor: pointer; display: block; box-shadow: 0 1px 3px rgba(0,0,0,.4); }
-.tn .ic { position: absolute; left: 1.7px; top: 1.7px; width: 46px; height: 46px; background: url(../assets/icons.webp?v=20261221103821) no-repeat; background-size: 736px auto; }
+.tn .ic { position: absolute; left: 1.7px; top: 1.7px; width: 46px; height: 46px; background: url(../assets/icons.webp?v=20261221104244) no-repeat; background-size: 736px auto; }
 .tn .rn { position: absolute; left: 3px; top: 1px; font: 700 8px/1 "Arial Narrow", Arial, sans-serif; color: #eeeeea; letter-spacing: -.5px; text-shadow: 0 0 2px #000; pointer-events: none; }
 .tn .q { display: none; position: absolute; inset: 0; align-items: center; justify-content: center; font: 700 26px/1 Arial, sans-serif; color: #d8d6d0; }
 .tn.learned { background: #a9a7a1; border-color: #cfcdc7; }
@@ -131,7 +131,7 @@ input[type=text], select { width: 100%; background: var(--bg); color: var(--text
 .sl { position: relative; width: 84px; height: 84px; padding: 0; border: 0; border-radius: 3px; background: #2b2b2b; cursor: pointer; display: block; overflow: hidden; box-shadow: 0 2px 6px rgba(0,0,0,.35); font: inherit; color: inherit; }
 .sl:hover, .sl:focus-visible { outline: 2px solid var(--lime); outline-offset: 1px; }
 .sl.t0 { background: #4b4b4b; } .sl.t1 { background: #3e5a2f; } .sl.t2 { background: #5b3d6c; } .sl.t3 { background: #7a6421; }
-.sl-ic { position: absolute; left: 6px; top: 4px; width: 72px; height: 72px; background: url(../assets/icons.webp?v=20261221103821) no-repeat; background-size: 1152px auto; background-position: calc(var(--c) * -72px) calc(var(--r) * -72px); }
+.sl-ic { position: absolute; left: 6px; top: 4px; width: 72px; height: 72px; background: url(../assets/icons.webp?v=20261221104244) no-repeat; background-size: 1152px auto; background-position: calc(var(--c) * -72px) calc(var(--r) * -72px); }
 .sl-txt { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font: 700 22px/1 "Arial Narrow", Arial, sans-serif; color: #eee; }
 .sl-rn { position: absolute; left: 4px; top: 2px; font: 700 10px/1 Arial, sans-serif; color: #fff; text-shadow: 0 0 2px #000; }
 .sl-name { position: absolute; left: 0; right: 0; bottom: 0; padding: 2px 3px; font-size: 10px; line-height: 1.15; color: #fff; background: rgba(0,0,0,.55); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; }
@@ -163,7 +163,7 @@ dialog.picker::backdrop { background: rgba(0,0,0,.6); }
 .sl-grid.compact .sl.empty .sl-box::after { font-size: 16px; }
 .sl-grid.compact .sl-lbl { bottom: 3px; font-size: 9px; }
 .sl-grid.compact .sl-name { font-size: 9px; }
-.sl-ic.base { background-image: url(../assets/base.webp?v=20261221103821); }
+.sl-ic.base { background-image: url(../assets/base.webp?v=20261221104244); }
 .sl-ic { background-color: transparent; }
 .pk-group { margin: 6px 14px 0; font-weight: 700; font-size: 13px; color: #c9d6e4; text-transform: uppercase; letter-spacing: .03em; }
 .it-main { display: inline-flex; align-items: center; gap: 10px; }
@@ -218,7 +218,7 @@ dialog.picker::backdrop { background: rgba(0,0,0,.6); }
 .ct-price { text-align: right; color: #a9bdd2; font-size: 12px; }
 
 /* cargaisons (assets/cargo.webp, robrun.info) et rareté exotique */
-.sl-ic.cargo { background-image: url(../assets/cargo.webp?v=20261221103821); }
+.sl-ic.cargo { background-image: url(../assets/cargo.webp?v=20261221104244); }
 .sl.t4 { background: #7a2a2a; }
 
 /* tables de culture vides : une ligne compacte */
@@ -262,7 +262,7 @@ h2 .trash { margin-left: 6px; width: 26px; height: 26px; }
 /* fond de page : illustration du jeu, floutée et assombrie pour garder le texte lisible */
 body { background: #0f1114; }
 body::before { content: ""; position: fixed; inset: -24px; z-index: -1; pointer-events: none;
-  background: linear-gradient(rgba(12, 14, 18, .45), rgba(12, 14, 18, .6)), url(../assets/bg.webp?v=20261221103821) center / cover no-repeat;
+  background: linear-gradient(rgba(12, 14, 18, .45), rgba(12, 14, 18, .6)), url(../assets/bg.webp?v=20261221104244) center / cover no-repeat;
   filter: blur(4px); }
 .card { background: rgba(33, 36, 41, .9); }
 .brand { text-shadow: 0 1px 6px rgba(0, 0, 0, .8); } .brand span { color: #d5dbe2; }
