@@ -1,0 +1,10 @@
+import { createRequire } from 'module';
+const { chromium } = createRequire(process.env.GROOT + '/')('playwright');
+const b = await chromium.launch(); const p = await b.newPage();
+await p.goto('http://localhost:8765/'); await p.evaluate(() => localStorage.clear()); await p.reload();
+console.log('vide   : visible =', await p.isVisible('#totalBox'));
+await p.fill('#authority', '234'); await p.waitForTimeout(200);
+console.log('234    : visible =', await p.isVisible('#totalBox'), await p.textContent('#total'));
+await p.fill('#authority', ''); await p.waitForTimeout(200);
+console.log('effacé : visible =', await p.isVisible('#totalBox'));
+await b.close();

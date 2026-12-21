@@ -1,10 +1,10 @@
-import { NODES, BASE, BRANCHES } from './data.js?v=20261221103116';
-import { compute, BASE_BY_ID, HOUSES } from './calc.js?v=20261221103116';
+import { NODES, BASE, BRANCHES } from './data.js?v=20261221103446';
+import { compute, BASE_BY_ID, HOUSES } from './calc.js?v=20261221103446';
 const HOUSE_OK = new Set(HOUSES.map((h) => h.id));
-import { analyze, resetCalibration, calibInfo } from './detect.js?v=20261221103116';
-import { initOcr } from './ocr.js?v=20261221103116';
-import { mountTree, updateTree } from './treeview.js?v=20261221103116';
-import { renderHouse, initPicker, openPicker, emptySlots, slotCat, placeDetected, icon, fixSlots, migrateGrow, toggleTable, toggleUpgrade, togglePanel, clearPanel, renderVehicles, clearCar, MAX_CARS, CAR_BLOCK, setTune, tuneType, TUNE_MULTI, CAR_SLOTS, TUNE_TYPES, allRacks, RACK_SLOTS, securityTargets, STRUCT_MAX } from './houseview.js?v=20261221103116';
+import { analyze, resetCalibration, calibInfo } from './detect.js?v=20261221103446';
+import { initOcr } from './ocr.js?v=20261221103446';
+import { mountTree, updateTree } from './treeview.js?v=20261221103446';
+import { renderHouse, initPicker, openPicker, emptySlots, slotCat, placeDetected, icon, fixSlots, migrateGrow, toggleTable, toggleUpgrade, togglePanel, clearPanel, renderVehicles, clearCar, MAX_CARS, CAR_BLOCK, setTune, tuneType, TUNE_MULTI, CAR_SLOTS, TUNE_TYPES, allRacks, RACK_SLOTS, securityTargets, STRUCT_MAX } from './houseview.js?v=20261221103446';
 
 const $ = (id) => document.getElementById(id);
 const KEY = 'rrauto:v1';
@@ -52,7 +52,9 @@ function render() {
   $('counted').textContent = money(r.counted);
   $('toNext').textContent = r.years >= 40 ? 'plafond atteint' : money(r.toNext);
   $('toCap').textContent = money(r.toCap);
-  $('total').textContent = r.total == null ? 'ouvre l\'écran Autorité' : r.total + ' ans';
+  // affiché seulement quand la peine actuelle du personnage est connue (Personnage ou écran Autorité)
+  $('totalBox').hidden = r.total == null;
+  if (r.total != null) $('total').textContent = r.total + ' ans';
   $('sumMoney').textContent = money(r.money + r.goods);
   $('sumAssets').textContent = money(r.assets);
   $('sumAssetsCounted').textContent = money(r.assetsCounted);
