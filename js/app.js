@@ -1,10 +1,10 @@
-import { NODES, BASE, BRANCHES } from './data.js?v=20261221133242';
-import { compute, BASE_BY_ID, HOUSES } from './calc.js?v=20261221133242';
+import { NODES, BASE, BRANCHES } from './data.js?v=20261221133509';
+import { compute, BASE_BY_ID, HOUSES } from './calc.js?v=20261221133509';
 const HOUSE_OK = new Set(HOUSES.map((h) => h.id));
-import { analyze, resetCalibration, calibInfo } from './detect.js?v=20261221133242';
-import { initOcr } from './ocr.js?v=20261221133242';
-import { mountTree, updateTree } from './treeview.js?v=20261221133242';
-import { renderHouse, initPicker, openPicker, emptySlots, slotCat, placeDetected, icon, fixSlots, migrateGrow, toggleTable, toggleUpgrade, togglePanel, clearPanel, renderVehicles, clearCar, MAX_CARS, CAR_BLOCK, setTune, tuneType, TUNE_MULTI, CAR_SLOTS, TUNE_TYPES, allRacks, RACK_SLOTS, securityTargets, STRUCT_MAX } from './houseview.js?v=20261221133242';
+import { analyze, resetCalibration, calibInfo } from './detect.js?v=20261221133509';
+import { initOcr } from './ocr.js?v=20261221133509';
+import { mountTree, updateTree } from './treeview.js?v=20261221133509';
+import { renderHouse, initPicker, openPicker, emptySlots, slotCat, placeDetected, icon, fixSlots, migrateGrow, toggleTable, toggleUpgrade, togglePanel, clearPanel, isUpgrade, renderVehicles, clearCar, MAX_CARS, CAR_BLOCK, setTune, tuneType, TUNE_MULTI, CAR_SLOTS, TUNE_TYPES, allRacks, RACK_SLOTS, securityTargets, STRUCT_MAX } from './houseview.js?v=20261221133509';
 
 const $ = (id) => document.getElementById(id);
 const KEY = 'rrauto:v1';
@@ -26,7 +26,7 @@ function load() {
       const s = { ...blank(), ...o, research: new Set(o.research || []), growV: o.growV, slots: { ...emptySlots(), ...(o.slots || {}) } };
       // anciennes versions : meubles et structures rangés dans la liste des biens → emplacements
       // (les améliorations de tables de culture ajoutées dans Biens y restent)
-      for (const [id, q] of Object.entries(s.items)) if (slotCat(id) && BASE_BY_ID.get(id)?.s !== 'grow') { for (let k = 0; k < q; k++) { s.slots[slotCat(id)].push(null); placeDetected(s, id, true); } delete s.items[id]; for (const c of Object.values(s.slots)) while (c.length && !c[c.length - 1]) c.pop(); }
+      for (const [id, q] of Object.entries(s.items)) if (slotCat(id) && !isUpgrade(BASE_BY_ID.get(id))) { for (let k = 0; k < q; k++) { s.slots[slotCat(id)].push(null); placeDetected(s, id, true); } delete s.items[id]; for (const c of Object.values(s.slots)) while (c.length && !c[c.length - 1]) c.pop(); }
       // les armoires grillagées vont dans les rayonnages (pas dans les conteneurs)
       s.slots.cont = s.slots.cont.map((id) => { if (id && /^cage_/.test(id)) { s.slots.rack.push(id); return null; } return id; });
       if (s.house && !HOUSE_OK.has(s.house)) s.house = null; // le manoir n'est pas en jeu
@@ -76,11 +76,14 @@ function render() {
     ? st.containers.map((c, i) => `<tr><td>${esc(c.title)}</td><td class="num">${money(c.amount)}</td><td><button class="x" data-del="${i}" title="Retirer">✕</button></td></tr>`).join('')
     : '<tr><td class="muted small" colspan="3">Ouvre un coffre en jeu : son contenu s\'ajoute ici.</td></tr>';
 
-  $('items').innerHTML = Object.entries(st.items).map(([id, q]) => {
+  const itemRow = ([id, q]) => {
     const b = BASE_BY_ID.get(id);
     return b ? `<div class="item"><span class="it-main"><span class="sl mini t${b.t}">${icon(id)}</span><span>${esc(b.fr)} <small class="muted">${ROMAN[b.t]} · ${money(b.p)}</small></span></span>
       <span class="qty"><button data-q="${id}" data-d="-1">−</button><b>${q}</b><button data-q="${id}" data-d="1">+</button></span></div>` : '';
-  }).join('');
+  };
+  const entries = Object.entries(st.items);
+  $('items').innerHTML = entries.filter(([id]) => !isUpgrade(BASE_BY_ID.get(id))).map(itemRow).join('');
+  $('upgrades').innerHTML = entries.filter(([id]) => isUpgrade(BASE_BY_ID.get(id))).map(itemRow).join('');
 
   updateTree(st);
   save();
@@ -105,6 +108,7 @@ function bindUi() {
   $('authority').addEventListener('input', () => { const v = $('authority').value.trim(); st.authority = v === '' ? null : parseInput(v); render(); });
   $('lenny').addEventListener('change', () => { st.lenny = $('lenny').checked; render(); });
   $('addBtn').addEventListener('click', () => openPicker('other', 0, null));
+  $('addUpg').addEventListener('click', () => openPicker('upg', 0, null));
   document.addEventListener('click', (e) => {
     // poubelle : vide un panneau ou une partie de la page (après confirmation)
     const tr = e.target.closest('[data-clear]');
@@ -430,7 +434,7 @@ function warn(msg) { if (msg !== lastWarn) { lastWarn = msg; log(msg); } }
 // ---------- démarrage ----------
 mountTree($('tree'), toggleResearch);
 initPicker((kind, n, id) => {
-  if (kind === 'other') { if (id) st.items[id] = (st.items[id] || 0) + 1; }
+  if (kind === 'other' || kind === 'upg') { if (id) st.items[id] = (st.items[id] || 0) + 1; }
   else if (kind === 'house' || kind === 'fence') st[kind] = id;
   else { if (kind === 'gtable') toggleTable(n, !!id); if (kind === 'car' && !id) clearCar(st, n); st.slots[kind][n] = id; for (let i = st.slots[kind].length - 1; i >= 0 && !st.slots[kind][i]; i--) st.slots[kind].length = i; }
   render();

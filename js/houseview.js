@@ -1,9 +1,9 @@
 // Parcelle de terrain, plan de la maison, systèmes de sécurité et salle de culture,
 // présentés comme dans le jeu : des emplacements à cliquer, remplis avec l'icône de l'objet
 // sur la couleur de son niveau.
-import { BASE, NODES } from './data.js?v=20261221133242';
-import { CARGO } from './cargo.js?v=20261221133242';
-import { BASE_BY_ID, HOUSES, FENCES, ASSET_RATE, FULL_VALUE, CARGO_IDS } from './calc.js?v=20261221133242';
+import { BASE, NODES } from './data.js?v=20261221133509';
+import { CARGO } from './cargo.js?v=20261221133509';
+import { BASE_BY_ID, HOUSES, FENCES, ASSET_RATE, FULL_VALUE, CARGO_IDS } from './calc.js?v=20261221133509';
 
 const ROMAN = ['0', 'I', 'II', 'III', 'IV'];
 const money = (n) => (Math.round(n || 0)).toLocaleString('fr-FR').replace(/\u202f|\u00a0/g, ' ') + ' $';
@@ -496,17 +496,27 @@ export function initPicker(cb) {
 }
 const OTHER_GROUPS = [
   ['Titres de terrain', (b) => b.s === 'docs'],
-  ['Améliorations des tables de culture', (b) => b.s === 'grow'],
 ];
+// améliorations de tout le mobilier, rangées par meuble
+export const UPG_GROUPS = [
+  ['Établi de cargaison', (b) => b.s === 'open'],
+  ['Établi de contrebande', (b) => b.s === 'exch'],
+  ['Bureau de blanchiment', (b) => b.s === 'cash'],
+  ['Table de collections', (b) => b.s === 'coll'],
+  ['Tables de culture', (b) => b.s === 'grow'],
+  ['Laboratoire de chimie', (b) => b.s === 'lab' && !/^freezer_/.test(b.id)],
+];
+export const isUpgrade = (b) => !!b && UPG_GROUPS.some(([, f]) => f(b));
 export function openPicker(kind, n, current) {
   const ALL = [...BASE_BY_ID.values()];
   if (kind === 'rcargo') {
     const by = (t) => CARGO.map((c) => ({ ...BASE_BY_ID.get(c.id), fr: c.fr, t: c.t })).filter((b) => b.t === t).sort((a, b) => b.p - a.p || a.fr.localeCompare(b.fr));
     return showPicker(kind, n, current, 'Cargaison', [['Exotique', by(4)], ['Légendaire', by(3)], ['Épique', by(2)], ['Peu commun', by(1)]]);
   }
-  const groups = kind === 'other' ? OTHER_GROUPS.map(([label, f]) => [label, BASE.filter((b) => b.p && (!slotCat(b.id) || b.s === 'grow') && b.s !== 'house' && b.s !== 'fence' && f(b))])
+  const groups = kind === 'upg' ? UPG_GROUPS.map(([label, f]) => [label, BASE.filter((b) => b.p && f(b))])
+    : kind === 'other' ? OTHER_GROUPS.map(([label, f]) => [label, BASE.filter((b) => b.p && f(b))])
     : [['', kind === 'house' ? BASE.filter((b) => b.s === 'house') : kind === 'fence' ? FENCES : BASE.filter((b) => !b.leak && slotType(curSt, kind, n).accepts(b))]];
-  const title = kind === 'house' ? 'Maison' : kind === 'fence' ? 'Clôture' : kind === 'other' ? 'Ajouter une amélioration' : kind === 'furn' ? 'Mobilier : ' + slotType(curSt, kind, n).empty.toLowerCase() : kind === 'ctune' || LAB_UPG[kind] ? 'Amélioration : ' + slotType(curSt, kind, n).empty.toLowerCase() : SLOT_CATS[kind].label;
+  const title = kind === 'house' ? 'Maison' : kind === 'fence' ? 'Clôture' : kind === 'upg' ? 'Ajouter une amélioration' : kind === 'other' ? 'Ajouter un titre de terrain' : kind === 'furn' ? 'Mobilier : ' + slotType(curSt, kind, n).empty.toLowerCase() : kind === 'ctune' || LAB_UPG[kind] ? 'Amélioration : ' + slotType(curSt, kind, n).empty.toLowerCase() : SLOT_CATS[kind].label;
   showPicker(kind, n, current, title, groups);
 }
 function showPicker(kind, n, current, title, groups) {
