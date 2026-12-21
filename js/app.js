@@ -1,10 +1,10 @@
-import { NODES, BASE, BRANCHES } from './data.js?v=20261221104608';
-import { compute, BASE_BY_ID, HOUSES } from './calc.js?v=20261221104608';
+import { NODES, BASE, BRANCHES } from './data.js?v=20261221105248';
+import { compute, BASE_BY_ID, HOUSES } from './calc.js?v=20261221105248';
 const HOUSE_OK = new Set(HOUSES.map((h) => h.id));
-import { analyze, resetCalibration, calibInfo } from './detect.js?v=20261221104608';
-import { initOcr } from './ocr.js?v=20261221104608';
-import { mountTree, updateTree } from './treeview.js?v=20261221104608';
-import { renderHouse, initPicker, openPicker, emptySlots, slotCat, placeDetected, icon, fixSlots, migrateGrow, toggleTable, toggleUpgrade, togglePanel, clearPanel, renderVehicles, clearCar, MAX_CARS, CAR_BLOCK, setTune, tuneType, TUNE_MULTI, CAR_SLOTS, TUNE_TYPES, allRacks, RACK_SLOTS, securityTargets, STRUCT_MAX } from './houseview.js?v=20261221104608';
+import { analyze, resetCalibration, calibInfo } from './detect.js?v=20261221105248';
+import { initOcr } from './ocr.js?v=20261221105248';
+import { mountTree, updateTree } from './treeview.js?v=20261221105248';
+import { renderHouse, initPicker, openPicker, emptySlots, slotCat, placeDetected, icon, fixSlots, migrateGrow, toggleTable, toggleUpgrade, togglePanel, clearPanel, renderVehicles, clearCar, MAX_CARS, CAR_BLOCK, setTune, tuneType, TUNE_MULTI, CAR_SLOTS, TUNE_TYPES, allRacks, RACK_SLOTS, securityTargets, STRUCT_MAX } from './houseview.js?v=20261221105248';
 
 const $ = (id) => document.getElementById(id);
 const KEY = 'rrauto:v1';

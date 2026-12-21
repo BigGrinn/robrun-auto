@@ -1,6 +1,6 @@
 // Arbre de Lenny dessiné comme dans le jeu : polaroïds des branches, cases avec icônes, liaisons.
 // Les coordonnées sont celles de l'arbre du jeu (unités de data.js), affichées 1:1 puis zoomées.
-import { NODES, BRANCHES } from './data.js?v=20261221104608';
+import { NODES, BRANCHES } from './data.js?v=20261221105248';
 
 const ROMAN = ['', 'I', 'II', 'III'];
 const SIDE = 50.6, HALF = SIDE / 2;
@@ -74,7 +74,7 @@ export function mountTree(el, onToggle) {
     const br = BRANCHES.find((b) => b.k === k);
     const img = document.createElement('img');
     img.className = 'tv-card' + (k === 'lenny' ? ' lenny' : '');
-    img.src = `assets/cards/${k}.webp?v=20261221104608`; img.alt = br ? br.fr : 'Lenny';
+    img.src = `assets/cards/${k}.webp?v=20261221105248`; img.alt = br ? br.fr : 'Lenny';
     img.draggable = false;
     Object.assign(img.style, { left: x0 + 'px', top: y0 + 'px', width: (x1 - x0) + 'px', height: (y1 - y0) + 'px' });
     inner.appendChild(img);
@@ -171,8 +171,14 @@ function zoomAt(f, cx, cy) {
 const fitScale = () => Math.min(root.clientWidth / (VIEW.x1 - VIEW.x0), root.clientHeight / (VIEW.y1 - VIEW.y0));
 
 function bindView(onToggle) {
-  let drag = null;
+  let drag = null, active = false, hintTimer = null;
+  // la molette ne zoome qu'après un clic dans l'arbre (sinon elle fait défiler la page) ; un clic ailleurs la rend à la page
+  const hint = document.createElement('div');
+  hint.className = 'tv-hint'; hint.hidden = true; hint.textContent = 'Clique sur l\'arbre pour zoomer avec la molette';
+  root.appendChild(hint);
+  document.addEventListener('pointerdown', (e) => { active = root.contains(e.target); root.classList.toggle('active', active); if (active) hint.hidden = true; });
   root.addEventListener('wheel', (e) => {
+    if (!active) { hint.hidden = false; clearTimeout(hintTimer); hintTimer = setTimeout(() => { hint.hidden = true; }, 1500); return; }
     e.preventDefault();
     const r = root.getBoundingClientRect();
     zoomAt(Math.exp(-e.deltaY * 0.0015), e.clientX - r.left, e.clientY - r.top);
