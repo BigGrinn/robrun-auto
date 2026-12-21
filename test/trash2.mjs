@@ -1,0 +1,11 @@
+import { createRequire } from 'module';
+const { chromium } = createRequire(process.env.GROOT + '/')('playwright');
+const b = await chromium.launch(); const p = await b.newPage();
+p.on('pageerror', (e) => console.log('ERR', e.message)); p.on('dialog', (d) => d.accept());
+await p.goto('http://localhost:8765/');
+await p.evaluate(() => localStorage.setItem('rrauto:v1', JSON.stringify({ house: 'trailer', bank: 1000, items: { plot_1: 1 }, extraAssets: 5000, research: [], containers: [], slots: { car: ['royal_e'], ctune: ['ecu_1'], crow: ['trunk_1'] }, growV: 2 })));
+await p.reload();
+console.log('avant', await p.textContent('#counted'));
+await p.click('[data-clear="items"]');
+console.log('après', await p.textContent('#counted'), await p.evaluate(() => { const o = JSON.parse(localStorage.getItem('rrauto:v1')); return JSON.stringify({ items: o.items, x: o.extraAssets, car: o.slots.car, t: o.slots.ctune, bank: o.bank, house: o.house }); }));
+await b.close();

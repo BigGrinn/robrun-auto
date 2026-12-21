@@ -1,10 +1,10 @@
-import { NODES, BASE, BRANCHES } from './data.js?v=20261221102502';
-import { compute, BASE_BY_ID, HOUSES } from './calc.js?v=20261221102502';
+import { NODES, BASE, BRANCHES } from './data.js?v=20261221102740';
+import { compute, BASE_BY_ID, HOUSES } from './calc.js?v=20261221102740';
 const HOUSE_OK = new Set(HOUSES.map((h) => h.id));
-import { analyze, resetCalibration, calibInfo } from './detect.js?v=20261221102502';
-import { initOcr } from './ocr.js?v=20261221102502';
-import { mountTree, updateTree } from './treeview.js?v=20261221102502';
-import { renderHouse, initPicker, openPicker, emptySlots, slotCat, placeDetected, icon, fixSlots, migrateGrow, toggleTable, toggleUpgrade, togglePanel, clearPanel, renderVehicles, clearCar, MAX_CARS, CAR_BLOCK, setTune, tuneType, TUNE_MULTI, CAR_SLOTS, TUNE_TYPES, allRacks, RACK_SLOTS, securityTargets, STRUCT_MAX } from './houseview.js?v=20261221102502';
+import { analyze, resetCalibration, calibInfo } from './detect.js?v=20261221102740';
+import { initOcr } from './ocr.js?v=20261221102740';
+import { mountTree, updateTree } from './treeview.js?v=20261221102740';
+import { renderHouse, initPicker, openPicker, emptySlots, slotCat, placeDetected, icon, fixSlots, migrateGrow, toggleTable, toggleUpgrade, togglePanel, clearPanel, renderVehicles, clearCar, MAX_CARS, CAR_BLOCK, setTune, tuneType, TUNE_MULTI, CAR_SLOTS, TUNE_TYPES, allRacks, RACK_SLOTS, securityTargets, STRUCT_MAX } from './houseview.js?v=20261221102740';
 
 const $ = (id) => document.getElementById(id);
 const KEY = 'rrauto:v1';
@@ -107,9 +107,10 @@ function bindUi() {
     const tr = e.target.closest('[data-clear]');
     if (tr) {
       const k = tr.dataset.clear;
-      const what = { money: 'l\'argent', base: 'toute la base', research: 'toutes les recherches cochées' }[k] || 'ce panneau';
+      const what = { money: 'l\'argent', items: 'les biens et les véhicules', base: 'toute la base', research: 'toutes les recherches cochées' }[k] || 'ce panneau';
       if (!confirm(`Effacer ${what} ?`)) return;
       if (k === 'money') Object.assign(st, { containers: [], houseCash: null, bank: 0, launderStock: 0, extraMoney: 0, extraGoods: 0 });
+      else if (k === 'items') { Object.assign(st, { items: {}, extraAssets: 0 }); for (const x of ['car', 'ctune', 'crow', 'ccargo']) st.slots[x] = []; }
       else if (k === 'base') Object.assign(st, { house: null, fence: null, slots: emptySlots() });
       else if (k === 'research') st.research.clear();
       else clearPanel(st, k);
