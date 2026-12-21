@@ -1,7 +1,13 @@
 import { createRequire } from 'module';
 const { chromium } = createRequire(process.env.GROOT + '/')('playwright');
 const b = await chromium.launch(); const p = await b.newPage();
-await p.goto('http://localhost:8765/');
+p.on('pageerror', (e) => console.log('ERR', e.message));
+await p.goto('http://localhost:8765/'); await p.evaluate(() => localStorage.clear()); await p.reload();
+console.log('bouton :', await p.textContent('#addBtn'));
 await p.click('#addBtn');
-console.log(await p.textContent('.picker h3'), '|', await p.$$eval('.picker [data-pick]', (l) => l.map((x) => x.dataset.pick).join(',')));
+console.log(await p.textContent('.picker h3'), '|', await p.$$eval('.picker .pk-group', (l) => l.map((x) => x.textContent).join(' / ')), '|', await p.$$eval('.picker [data-pick]', (l) => l.map((x) => x.dataset.pick).join(',')));
+await p.click('.picker [data-pick="uv_lamp"]');
+console.log('ajouté', await p.textContent('#counted'));
+await p.reload();
+console.log('après rechargement', await p.textContent('#counted'), await p.evaluate(() => JSON.stringify(JSON.parse(localStorage.getItem('rrauto:v1')).items)));
 await b.close();

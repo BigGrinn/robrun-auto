@@ -1,10 +1,10 @@
-import { NODES, BASE, BRANCHES } from './data.js?v=20261221131906';
-import { compute, BASE_BY_ID, HOUSES } from './calc.js?v=20261221131906';
+import { NODES, BASE, BRANCHES } from './data.js?v=20261221133242';
+import { compute, BASE_BY_ID, HOUSES } from './calc.js?v=20261221133242';
 const HOUSE_OK = new Set(HOUSES.map((h) => h.id));
-import { analyze, resetCalibration, calibInfo } from './detect.js?v=20261221131906';
-import { initOcr } from './ocr.js?v=20261221131906';
-import { mountTree, updateTree } from './treeview.js?v=20261221131906';
-import { renderHouse, initPicker, openPicker, emptySlots, slotCat, placeDetected, icon, fixSlots, migrateGrow, toggleTable, toggleUpgrade, togglePanel, clearPanel, renderVehicles, clearCar, MAX_CARS, CAR_BLOCK, setTune, tuneType, TUNE_MULTI, CAR_SLOTS, TUNE_TYPES, allRacks, RACK_SLOTS, securityTargets, STRUCT_MAX } from './houseview.js?v=20261221131906';
+import { analyze, resetCalibration, calibInfo } from './detect.js?v=20261221133242';
+import { initOcr } from './ocr.js?v=20261221133242';
+import { mountTree, updateTree } from './treeview.js?v=20261221133242';
+import { renderHouse, initPicker, openPicker, emptySlots, slotCat, placeDetected, icon, fixSlots, migrateGrow, toggleTable, toggleUpgrade, togglePanel, clearPanel, renderVehicles, clearCar, MAX_CARS, CAR_BLOCK, setTune, tuneType, TUNE_MULTI, CAR_SLOTS, TUNE_TYPES, allRacks, RACK_SLOTS, securityTargets, STRUCT_MAX } from './houseview.js?v=20261221133242';
 
 const $ = (id) => document.getElementById(id);
 const KEY = 'rrauto:v1';
@@ -25,7 +25,8 @@ function load() {
     if (o) {
       const s = { ...blank(), ...o, research: new Set(o.research || []), growV: o.growV, slots: { ...emptySlots(), ...(o.slots || {}) } };
       // anciennes versions : meubles et structures rangés dans la liste des biens → emplacements
-      for (const [id, q] of Object.entries(s.items)) if (slotCat(id)) { for (let k = 0; k < q; k++) { s.slots[slotCat(id)].push(null); placeDetected(s, id, true); } delete s.items[id]; for (const c of Object.values(s.slots)) while (c.length && !c[c.length - 1]) c.pop(); }
+      // (les améliorations de tables de culture ajoutées dans Biens y restent)
+      for (const [id, q] of Object.entries(s.items)) if (slotCat(id) && BASE_BY_ID.get(id)?.s !== 'grow') { for (let k = 0; k < q; k++) { s.slots[slotCat(id)].push(null); placeDetected(s, id, true); } delete s.items[id]; for (const c of Object.values(s.slots)) while (c.length && !c[c.length - 1]) c.pop(); }
       // les armoires grillagées vont dans les rayonnages (pas dans les conteneurs)
       s.slots.cont = s.slots.cont.map((id) => { if (id && /^cage_/.test(id)) { s.slots.rack.push(id); return null; } return id; });
       if (s.house && !HOUSE_OK.has(s.house)) s.house = null; // le manoir n'est pas en jeu
