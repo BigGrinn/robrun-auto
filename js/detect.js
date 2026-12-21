@@ -1,10 +1,10 @@
 // Reconnaît l'écran affiché dans le jeu et en extrait les informations utiles.
-import { ZONES, slotBox, slotTier, looksLikeTree, findNodes, fitTree, cellState, cellIcon, sheetIcons, iconDistance, setOffset, panelOffset, cellPixels, placedDistance, PLACE_SCALES } from './vision.js?v=20261220201018';
-import { read, parseNumber, norm } from './ocr.js?v=20261220201018';
-import { BASE, NODES } from './data.js?v=20261220201018';
-import { HOUSES, houseByTier, fenceByTier } from './calc.js?v=20261220201018';
-import { CARGO } from './cargo.js?v=20261220201018';
-import { RACK_CAP, CAR_SLOTS } from './houseview.js?v=20261220201018';
+import { ZONES, slotBox, slotTier, looksLikeTree, findNodes, fitTree, cellState, cellIcon, sheetIcons, iconDistance, setTransform, panelTransform, modelTransform, cellPixels, placedDistance, PLACE_SCALES } from './vision.js?v=20261221094810';
+import { read, parseNumber, norm } from './ocr.js?v=20261221094810';
+import { BASE, NODES } from './data.js?v=20261221094810';
+import { HOUSES, houseByTier, fenceByTier } from './calc.js?v=20261221094810';
+import { CARGO } from './cargo.js?v=20261221094810';
+import { RACK_CAP, CAR_SLOTS } from './houseview.js?v=20261221094810';
 
 // ---------- cases d'inventaire ----------
 const CELL_X = [371, 495, 619];
@@ -118,13 +118,12 @@ export async function analyze(frame, img) {
   const W = frame.width, H = frame.height;
   const findings = [];
 
-  setOffset(0, 0);
+  setTransform(null);
   if (looksLikeTree(img)) return analyzeTree(frame, img);
-  // panneau de gauche légèrement décalé (fenêtre partagée) : on se cale sur son titre
-  const off = panelOffset(img);
-  if (off) setOffset(off.dx, off.dy);
+  // panneaux : position et taille de l'interface mesurées sur les titres (panneau de gauche et « SAC »)
+  setTransform(panelTransform(img) || modelTransform(W, H));
   const r = await analyzePanel(frame, img, W, H, findings);
-  setOffset(0, 0);
+  setTransform(null);
   if (r) return r;
   return analyzeOther(frame, img, W, H, findings);
 }
@@ -132,7 +131,15 @@ export async function analyze(frame, img) {
 async function analyzePanel(frame, img, W, H, findings) {
 
   // 1) Panneau de gauche (coffre, meuble, maison, terrain, voiture…)
-  const t = norm((await read(frame, W, H, ZONES.panelTitle, 'text')).text);
+  // titre : relu un peu plus haut puis plus bas si la lecture ne donne aucun écran connu (« ROYAL » sans le « E »…)
+  const known = (s) => ['SYSTEME DE SECURITE', 'PLAN DE STRUCTURE', 'PLAN DE LA MAISON'].some((k) => similarity(s.slice(0, k.length), k) > 0.75)
+    || similarity(s, 'PARCELLE DE TERRAIN') > 0.75 || !!bestMatch(s, TITLED);
+  let t = '';
+  for (const [dx, dy] of [[0, 0], [2, 0], [0, 1], [-2, 0], [0, -2], [2, 2]]) {
+    const [x0, y0, x1, y1] = ZONES.panelTitle, s = norm((await read(frame, W, H, [x0 + dx, y0 + dy, x1 + dx, y1 + dy], 'text')).text);
+    if (!t) t = s;
+    if (known(s)) { t = s; break; }
+  }
   if (globalThis.DEBUG_OCR) console.log('titre', t);
   if (t.length >= 4) {
     // système de sécurité : fusibles (rangées de 3), puis « Modules spéciaux » et 3 alarmes

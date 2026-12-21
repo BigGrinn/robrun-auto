@@ -23,12 +23,13 @@ const SLOT_COLS = [[371, 490], [495, 614], [619, 738]];
 // Lignes : sections « Structures de base » / « Structures supplémentaires » etc.
 export const SLOT_ROWS = { first: [278, 398], second: [437, 556], third: [596, 715] };
 
-// Décalage du panneau de gauche (unités de référence) : selon la façon dont la fenêtre est partagée,
-// l'image peut être décalée de quelques pixels. Mesuré sur le titre du panneau (panelOffset).
-let OFF_X = 0, OFF_Y = 0;
-export function setOffset(dx = 0, dy = 0) { OFF_X = dx; OFF_Y = dy; }
+// Position de l'interface : la taille de l'interface du jeu dépend de la taille de l'écran (et pas seulement
+// de sa hauteur), et l'image partagée peut être décalée. Sur les écrans à panneaux, on la mesure
+// (panelTransform) : x = ox + x_réf × s, y = oy + y_réf × s. Sinon : collée à droite, échelle = hauteur / 1080.
+let T = null;
+export function setTransform(t) { T = t || null; }
 export function toPx(W, H, [x0, y0, x1, y1]) {
-  x0 += OFF_X; x1 += OFF_X; y0 += OFF_Y; y1 += OFF_Y;
+  if (T) return { x: Math.round(T.ox + x0 * T.s), y: Math.round(T.oy + y0 * T.s), w: Math.max(1, Math.round((x1 - x0) * T.s)), h: Math.max(1, Math.round((y1 - y0) * T.s)) };
   const s = H / REF_H;
   return {
     x: Math.round(W - (REF_W - x0) * s),
@@ -37,20 +38,58 @@ export function toPx(W, H, [x0, y0, x1, y1]) {
     h: Math.max(1, Math.round((y1 - y0) * s)),
   };
 }
-
-// titre blanc du panneau de gauche : bas des lettres à y = 240,5 et début à x = 369 sur une capture de référence
-export function panelOffset(img) {
-  const s = img.height / REF_H, ox = img.width - REF_W * s, d = img.data, W = img.width;
-  const X0 = Math.round(ox + 352 * s), X1 = Math.round(ox + 560 * s), Y0 = Math.round(212 * s), Y1 = Math.round(256 * s);
-  const white = (x, y) => { const k = (y * W + x) * 4; return Math.min(d[k], d[k + 1], d[k + 2]) > 200; };
-  let bottom = -1;
-  for (let y = Y0; y < Y1; y++) { let n = 0; for (let x = X0; x < X1; x++) if (white(x, y)) n++; if (n >= 3) bottom = y; }
-  if (bottom < 0) return null;
-  let left = -1;
-  for (let x = X0; x < X1 && left < 0; x++) { let n = 0; for (let y = Math.max(Y0, bottom - Math.round(16 * s)); y <= bottom; y++) if (white(x, y)) n++; if (n >= 2) left = x; }
-  if (left < 0) return null;
-  const dx = (left - ox) / s - 369, dy = bottom / s - 240.5;
-  return Math.abs(dx) <= 15 && Math.abs(dy) <= 15 ? { dx: Math.round(dx), dy: Math.round(dy) } : null;
+// Repères : le titre blanc du panneau de gauche commence à x = 370 et le titre « SAC » à x = 782,
+// sur la même ligne (dernière rangée lue à y = 235,5) dans une capture de référence 1440×1080.
+const REF_A = 372, REF_GAP = 412, REF_Y = 235.5;
+// sans repère lisible (bulle d'info sur « SAC »…) : panneaux collés à droite et centrés en hauteur
+export function modelTransform(W, H) {
+  const s = Math.min(H / 1080, W / 1394.6);
+  return { s, ox: W - REF_W * s, oy: H / 2 - 540 * s };
+}
+export function panelTransform(img) {
+  const W = img.width, H = img.height, d = img.data;
+  // échelle attendue d'après la taille de l'image (relevée sur des écrans 1440×1080 et 1728×1440)
+  const sm = Math.min(H / 1080, W / 1394.6), bPred = W - (REF_W - REF_A - REF_GAP) * sm;
+  // lettres d'un même mot regroupées (le « ? » du bouclier, à 18 px de « SAC », reste à part)
+  const X0 = Math.round(W * 0.1), X1 = Math.round(W * 0.85), gap = Math.round(12 * sm);
+  let band = null, last = null, as = [], bs = [];
+  const bands = [];
+  for (let y = Math.round(H * 0.12); y < H * 0.42; y++) {
+    const runs = [];
+    let st = -1;
+    for (let x = X0; x <= X1; x++) {
+      const k = (y * W + x) * 4, on = x < X1 && Math.min(d[k], d[k + 1], d[k + 2]) > 200;
+      if (on && st < 0) st = x;
+      if (!on && st >= 0) { const r = runs[runs.length - 1]; if (r && st - r[1] < gap) r[1] = x - 1; else runs.push([st, x - 1]); st = -1; }
+    }
+    // « SAC » : près de sa place attendue (interface collée à droite) ; titre du panneau : à la bonne distance à gauche
+    let hit = null;
+    for (const b of runs) {
+      if (Math.abs(b[0] - bPred) > 40 * sm || b[1] - b[0] < 10 * sm || b[1] - b[0] > 45 * sm) continue;
+      for (const a of runs) {
+        const dist = b[0] - a[0];
+        if (a[1] - a[0] >= 30 * sm && dist >= 0.85 * REF_GAP * sm && dist <= 1.15 * REF_GAP * sm && (!hit || a[0] < hit.a)) hit = { a: a[0], b: b[0], y };
+      }
+      if (!hit) hit = { a: null, b: b[0], y };
+    }
+    // une ligne de texte : au moins 6 rangées de suite où « SAC » commence au même endroit
+    if (hit && band && Math.abs(hit.b - last.b) <= 2 && hit.y === last.y + 1) { last = hit; as.push(hit.a); bs.push(hit.b); continue; }
+    if (band && last.y - band.y >= 5) bands.push({ band, last, as, bs });
+    band = hit; last = hit; as = hit ? [hit.a] : []; bs = hit ? [hit.b] : [];
+  }
+  if (band && last.y - band.y >= 5) bands.push({ band, last, as, bs });
+  // la ligne des titres la plus proche de sa hauteur attendue (une icône ou une bulle d'info peut faire une autre ligne claire)
+  const yPred = H / 2 + (REF_Y - 540) * sm;
+  bands.sort((p, q) => Math.abs(p.last.y - yPred) - Math.abs(q.last.y - yPred));
+  if (!bands.length || Math.abs(bands[0].last.y - yPred) > 45 * sm) return null;
+  ({ last, as, bs } = bands[0]);
+  // médianes (texte penché, points du décor collés au titre sur quelques rangées)
+  const med = (v) => v.slice().sort((x, y) => x - y)[v.length >> 1];
+  const ok = as.filter((v) => v != null), b = med(bs);
+  let s = ok.length > as.length / 2 ? (b - med(ok)) / REF_GAP : sm;
+  // si le titre est mal lu (décor clair derrière), on garde l'échelle attendue et on se cale sur « SAC », toujours sur fond sombre
+  if (Math.abs(s - sm) / sm > 0.04) s = sm;
+  return { s, ox: b - (REF_A + REF_GAP) * s, oy: last.y - REF_Y * s };
 }
 
 export function slotBox(col, row) {
