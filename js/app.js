@@ -1,10 +1,10 @@
-import { NODES, BASE, BRANCHES } from './data.js?v=20261221094810';
-import { compute, BASE_BY_ID, HOUSES } from './calc.js?v=20261221094810';
+import { NODES, BASE, BRANCHES } from './data.js?v=20261221095542';
+import { compute, BASE_BY_ID, HOUSES } from './calc.js?v=20261221095542';
 const HOUSE_OK = new Set(HOUSES.map((h) => h.id));
-import { analyze } from './detect.js?v=20261221094810';
-import { initOcr } from './ocr.js?v=20261221094810';
-import { mountTree, updateTree } from './treeview.js?v=20261221094810';
-import { renderHouse, initPicker, openPicker, emptySlots, slotCat, placeDetected, icon, fixSlots, migrateGrow, toggleTable, toggleUpgrade, togglePanel, setTune, tuneType, TUNE_MULTI, CAR_SLOTS, TUNE_TYPES, allRacks, RACK_SLOTS, securityTargets, STRUCT_MAX } from './houseview.js?v=20261221094810';
+import { analyze, resetCalibration, calibInfo } from './detect.js?v=20261221095542';
+import { initOcr } from './ocr.js?v=20261221095542';
+import { mountTree, updateTree } from './treeview.js?v=20261221095542';
+import { renderHouse, initPicker, openPicker, emptySlots, slotCat, placeDetected, icon, fixSlots, migrateGrow, toggleTable, toggleUpgrade, togglePanel, setTune, tuneType, TUNE_MULTI, CAR_SLOTS, TUNE_TYPES, allRacks, RACK_SLOTS, securityTargets, STRUCT_MAX } from './houseview.js?v=20261221095542';
 
 const $ = (id) => document.getElementById(id);
 const KEY = 'rrauto:v1';
@@ -154,7 +154,10 @@ async function toggleShare() {
   v.srcObject = stream; await v.play();
   stream.getVideoTracks()[0].addEventListener('ended', stopShare);
   $('share').textContent = 'Arrêter le partage';
-  $('snap').hidden = false;
+  $('snap').hidden = false; $('previewBox').hidden = false;
+  // calibrage dès l'ouverture du partage, d'après la résolution reçue
+  resetCalibration();
+  showCalib(calibInfo(v.videoWidth, v.videoHeight));
   setStatus('Chargement de la lecture de texte…', true);
   await initOcr();
   setStatus('Partage en cours : ouvre tes coffres, ta maison, ta parcelle…', true);
@@ -166,7 +169,7 @@ function stopShare() {
   if (stream) stream.getTracks().forEach((t) => t.stop());
   stream = null;
   $('share').textContent = 'Partager ma fenêtre';
-  $('snap').hidden = true; $('frameSize').textContent = '';
+  $('snap').hidden = true; $('frameSize').textContent = ''; $('previewBox').hidden = true; $('calib').hidden = true;
   setStatus('Pas de partage en cours.');
   $('screen').textContent = '—';
 }
@@ -179,7 +182,9 @@ async function tick() {
     canvas.width = v.videoWidth; canvas.height = v.videoHeight;
     ctx.drawImage(v, 0, 0);
     const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
-    const { screen, findings } = await analyze(canvas, img);
+    const { screen, findings, boxes, calib } = await analyze(canvas, img);
+    showCalib(calib);
+    drawPreview(boxes || []);
     $('screen').textContent = screen || '—';
     $('frameSize').textContent = `· image ${canvas.width}×${canvas.height}`;
     if (!findings.some((f) => f.type === 'container')) lastContainer = null;
@@ -189,6 +194,22 @@ async function tick() {
   } catch (e) {
     console.error(e);
   } finally { busy = false; }
+}
+
+function showCalib(c) {
+  const el = $('calib');
+  el.hidden = false;
+  el.textContent = `Réglage : image ${c.W}×${c.H}, interface ×${c.s.toFixed(2)} (décalage ${c.ox}, ${c.oy}) · ${c.kind === 'mesurée' ? 'mesuré sur un panneau du jeu' : 'prévu d\'après la résolution, ouvre un panneau du jeu pour l\'affiner'}`;
+}
+// aperçu : image reçue en petit, avec les cadres lus en rouge
+function drawPreview(boxes) {
+  if (!$('previewBox').open) return;
+  const pv = $('preview'), k = pv.width / canvas.width;
+  pv.height = Math.round(canvas.height * k);
+  const x = pv.getContext('2d');
+  x.drawImage(canvas, 0, 0, pv.width, pv.height);
+  x.strokeStyle = '#ff3b3b'; x.lineWidth = 1;
+  for (const b of boxes) x.strokeRect(b.x * k + 0.5, b.y * k + 0.5, b.w * k, b.h * k);
 }
 
 // Applique une lecture si elle est confirmée par la lecture précédente.
@@ -281,6 +302,14 @@ function apply(f) {
       if (top.length > 1) { warn(`Système de sécurité : ${top.map((t) => t.name).join(' et ')} ont ${f.fuses.length} fusibles, remplis-le à la main`); return false; }
       const t = top[0], n = setCells(st.slots[t.fk], t.fs, f.fuses) + setCells(st.slots[t.mk], t.ms, f.alarms) + (t.fk === 'ffuse' && f.wire ? setCells(st.slots.fwire, 0, f.wire) : 0);
       if (n) log(`Système de sécurité (${t.name}) mis à jour`);
+      return n > 0;
+    }
+    case 'housePlan': {
+      // plan de la maison : meubles, conteneurs et rayonnages visibles (les cases hors de l'écran ne changent pas)
+      if (!confirmed('hp', JSON.stringify(f)) || st.house !== f.house) return false;
+      const n = setCells(st.slots.furn, 0, f.furn) + setCells(st.slots.cont, 0, f.cont) + setCells(st.slots.rack, 0, f.rack);
+      if (n) log('Plan de la maison mis à jour (' + [...f.furn, ...f.cont, ...f.rack].filter((v) => v && v !== '~' && v !== '?').map(name).join(', ') + ')');
+      if ([...f.furn, ...f.cont, ...f.rack].includes('?')) warn('Plan de la maison : un objet n\'est pas reconnu, choisis-le à la main');
       return n > 0;
     }
     case 'structs': {

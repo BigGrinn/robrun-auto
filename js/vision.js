@@ -28,7 +28,16 @@ export const SLOT_ROWS = { first: [278, 398], second: [437, 556], third: [596, 7
 // (panelTransform) : x = ox + x_réf × s, y = oy + y_réf × s. Sinon : collée à droite, échelle = hauteur / 1080.
 let T = null;
 export function setTransform(t) { T = t || null; }
-export function toPx(W, H, [x0, y0, x1, y1]) {
+// cadres lus (pour l'aperçu « ce que le site lit »)
+let BOXES = null;
+export function recordBoxes() { BOXES = []; }
+export function takeBoxes() { const b = BOXES || []; BOXES = null; return b; }
+export function toPx(W, H, z) {
+  const r = toPx0(W, H, z);
+  if (BOXES && BOXES.length < 400) BOXES.push(r);
+  return r;
+}
+function toPx0(W, H, [x0, y0, x1, y1]) {
   if (T) return { x: Math.round(T.ox + x0 * T.s), y: Math.round(T.oy + y0 * T.s), w: Math.max(1, Math.round((x1 - x0) * T.s)), h: Math.max(1, Math.round((y1 - y0) * T.s)) };
   const s = H / REF_H;
   return {
@@ -65,7 +74,7 @@ export function panelTransform(img) {
     // « SAC » : près de sa place attendue (interface collée à droite) ; titre du panneau : à la bonne distance à gauche
     let hit = null;
     for (const b of runs) {
-      if (Math.abs(b[0] - bPred) > 40 * sm || b[1] - b[0] < 10 * sm || b[1] - b[0] > 45 * sm) continue;
+      if (Math.abs(b[0] - bPred) > 100 * sm || b[1] - b[0] < 10 * sm || b[1] - b[0] > 45 * sm) continue;
       for (const a of runs) {
         const dist = b[0] - a[0];
         if (a[1] - a[0] >= 30 * sm && dist >= 0.85 * REF_GAP * sm && dist <= 1.15 * REF_GAP * sm && (!hit || a[0] < hit.a)) hit = { a: a[0], b: b[0], y };
@@ -81,7 +90,7 @@ export function panelTransform(img) {
   // la ligne des titres la plus proche de sa hauteur attendue (une icône ou une bulle d'info peut faire une autre ligne claire)
   const yPred = H / 2 + (REF_Y - 540) * sm;
   bands.sort((p, q) => Math.abs(p.last.y - yPred) - Math.abs(q.last.y - yPred));
-  if (!bands.length || Math.abs(bands[0].last.y - yPred) > 45 * sm) return null;
+  if (!bands.length || Math.abs(bands[0].last.y - yPred) > 100 * sm) return null;
   ({ last, as, bs } = bands[0]);
   // médianes (texte penché, points du décor collés au titre sur quelques rangées)
   const med = (v) => v.slice().sort((x, y) => x - y)[v.length >> 1];

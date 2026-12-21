@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ROB RUN : calculateur de peine automatique</title>
 <meta name="description" content="Partage ta fenêtre ROB RUN : l'argent, la maison, les véhicules et la peine se remplissent tout seuls. Tout est analysé dans ton navigateur.">
-<link rel="stylesheet" href="css/style.css?v=20261221094810">
+<link rel="stylesheet" href="css/style.css?v=20261221095542">
 </head>
 <body>
 <header class="top">
@@ -42,6 +42,10 @@
       <div class="status">
         <p><span id="dot" class="dot"></span> <span id="status">Pas de partage en cours.</span></p>
         <p class="muted small">Écran reconnu : <strong id="screen">—</strong> <span id="frameSize"></span></p>
+        <p class="muted small" id="calib" hidden></p>
+        <details id="previewBox" class="preview" hidden><summary>Voir ce que le site lit</summary>
+          <canvas id="preview" width="480" height="360"></canvas>
+          <p class="muted small">Les cadres rouges sont les endroits lus sur la dernière image. Ils doivent tomber sur les titres et les cases du jeu.</p></details>
         <ol id="log" class="log"></ol>
       </div>
     </div>
@@ -103,6 +107,6 @@
 </main>
 
 <script src="vendor/tesseract/tesseract.min.js"></script>
-<script type="module" src="js/app.js?v=20261221094810"></script>
+<script type="module" src="js/app.js?v=20261221095542"></script>
 </body>
 </html>

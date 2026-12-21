@@ -1,10 +1,10 @@
 // Reconnaît l'écran affiché dans le jeu et en extrait les informations utiles.
-import { ZONES, slotBox, slotTier, looksLikeTree, findNodes, fitTree, cellState, cellIcon, sheetIcons, iconDistance, setTransform, panelTransform, modelTransform, cellPixels, placedDistance, PLACE_SCALES } from './vision.js?v=20261221094810';
-import { read, parseNumber, norm } from './ocr.js?v=20261221094810';
-import { BASE, NODES } from './data.js?v=20261221094810';
-import { HOUSES, houseByTier, fenceByTier } from './calc.js?v=20261221094810';
-import { CARGO } from './cargo.js?v=20261221094810';
-import { RACK_CAP, CAR_SLOTS } from './houseview.js?v=20261221094810';
+import { ZONES, toPx, slotBox, slotTier, looksLikeTree, findNodes, fitTree, cellState, cellIcon, sheetIcons, iconDistance, setTransform, panelTransform, modelTransform, recordBoxes, takeBoxes, cellPixels, placedDistance, PLACE_SCALES } from './vision.js?v=20261221095542';
+import { read, parseNumber, norm } from './ocr.js?v=20261221095542';
+import { BASE, NODES } from './data.js?v=20261221095542';
+import { HOUSES, houseByTier, fenceByTier } from './calc.js?v=20261221095542';
+import { CARGO } from './cargo.js?v=20261221095542';
+import { RACK_CAP, CAR_SLOTS, HOUSE_SLOTS } from './houseview.js?v=20261221095542';
 
 // ---------- cases d'inventaire ----------
 const CELL_X = [371, 495, 619];
@@ -48,22 +48,80 @@ const TUNE = BASE.filter((b) => b.s === 'tune');
 const DEF = BASE.filter((b) => b.s === 'fuse' || b.s === 'alarm' || b.s === 'wire');
 // capot : 2 rangées de 3 ; la 1re case (télécommande) n'est pas encore connue
 const HOOD = [[null, 'police_radio', 'racing_rotor'], ['ecu', 'turbo', 'intercooler']];
+// icônes en carton du mobilier (robrun.info, mêmes images que le plan de la maison), dans l'ordre de assets/furn.webp
+const FURN_ICONS = ['safe_s', 'safe_m', 'safe_l', 'stand_s', 'stand_m', 'stand_l', 'rack_s', 'rack_m', 'rack_l', 'cage_s', 'cage_m', 'cage_l', 'cargo_workbench', 'collection_table', 'first_aid', 'contraband_workbench'];
+const FURN_SCALES = [0.7, 0.76, 0.82, 0.88, 0.94];
+let furnRefs = null;
+const furnIcons = async () => (furnRefs ||= await loadPlaced('../assets/furn.webp', FURN_ICONS.length, FURN_SCALES));
+// emplacements du plan : candidats possibles pour chaque type de place
+const PLAN_KIND = {
+  bench: ['cargo_workbench'], first_aid: ['first_aid'], collection: ['collection_table'],
+  cont: ['safe_s', 'safe_m', 'safe_l', 'stand_s', 'stand_m', 'stand_l'],
+  rack: ['rack_s', 'rack_m', 'rack_l', 'cage_s', 'cage_m', 'cage_l'],
+};
+async function readBox(img, x, y, kind) {
+  const refs = await furnIcons(), cell = cellPixels(img, x, y);
+  const d = PLAN_KIND[kind].map((id) => [placedDistance(cell, refs[FURN_ICONS.indexOf(id)]), id]).sort((a, b) => a[0] - b[0]);
+  if (globalThis.DEBUG_OCR) console.log('carton', kind, Math.round(x), Math.round(y), d.slice(0, 2).map((e) => e[1] + ' ' + e[0].toFixed(1)).join(' · '));
+  if (d[0][0] > 100) return null;          // case vide (dessin gris)
+  if (d[0][0] > 75) return '?';
+  return d.length === 1 || d[1][0] - d[0][0] >= 4 ? d[0][1] : '?';
+}
+// Plan de la maison : sections Mobilier, Conteneurs, Rayonnages (rangées de 3, 34 px entre deux sections).
+// La liste défile (petite maison) : on cherche le défilement qui fait tomber les cases sur des cases.
+const PLAN_TOP = 278, PLAN_BOTTOM = 809.5, PLAN_VIEW = 250;
+// barre de défilement fine à droite du panneau (x ≈ 748) : piste de y = 258 à 808 ; renvoie 0 (en haut) à 1 (en bas)
+function scrollOf(img) {
+  const { width: W, data: d } = img;
+  let bestCol = null;
+  for (let rx = 742; rx <= 754; rx += 0.5) {
+    const { x } = toPx(img.width, img.height, [rx, 0, rx + 1, 1]);
+    let top = -1, bot = -1, n = 0;
+    for (let ry = 250; ry <= 816; ry++) {
+      const { y } = toPx(img.width, img.height, [rx, ry, rx + 1, ry + 1]), k = (y * W + x) * 4;
+      if ((d[k] + d[k + 1] + d[k + 2]) / 3 > 110) { n++; if (top < 0) top = ry; bot = ry; }
+    }
+    if (n > 40 && (!bestCol || n > bestCol.n)) bestCol = { n, top, bot };
+  }
+  if (!bestCol) return 0;
+  const len = bestCol.bot - bestCol.top, free = 550 - len;
+  return free > 5 ? Math.min(1, Math.max(0, (bestCol.top - 258) / free)) : 0;
+}
+function planLayout(spec) {
+  const out = [];
+  let y = PLAN_TOP;
+  const sections = [['furn', spec.furn.length], ['cont', spec.cont], ['rack', spec.rack]];
+  sections.forEach(([sec, n], k) => {
+    for (let i = 0; i < n; i++) out.push({ sec, i, kind: sec === 'furn' ? spec.furn[i] : sec, x: CELL_X[i % 3], y: y + Math.floor(i / 3) * 124.5 });
+    y += Math.ceil(n / 3) * 124.5 + 34;
+  });
+  return out;
+}
+async function readHousePlan(img, house) {
+  const spec = HOUSE_SLOTS[house];
+  if (!spec) return null;
+  const cells = planLayout(spec), maxScroll = Math.max(0, Math.max(...cells.map((c) => c.y)) + 119 - PLAN_BOTTOM);
+  const visible = (c, o) => c.y - o >= PLAN_VIEW - 6 && c.y - o + 119 <= PLAN_BOTTOM + 6;
+  const best = maxScroll ? scrollOf(img) * maxScroll : 0;
+  const out = { furn: [], cont: [], rack: [] };
+  for (const c of cells) out[c.sec][c.i] = visible(c, best) ? await readBox(img, c.x, c.y - best, c.kind) : '~';
+  return out;
+}
 // icônes des structures (robrun.info), dans l'ordre de assets/build.webp
 const BUILD_ICONS = ['car_garage', 'large_car_garage', 'car_lift', 'workshop', 'warehouse', 'grow_room', 'chem_lab', 'helipad'];
 let buildRefs = null;
-async function buildIcons() {
-  if (buildRefs) return buildRefs;
+async function loadPlaced(url, count, scales) {
   const im = new Image();
-  im.src = new URL('../assets/build.webp', import.meta.url).href;
+  im.src = new URL(url, import.meta.url).href;
   await im.decode();
   const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight;
   const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0);
   const all = x.getImageData(0, 0, c.width, c.height).data;
-  buildRefs = BUILD_ICONS.map((id, i) => {
+  return Array.from({ length: count }, (_, i) => {
     // cadre de l'icône (pixels opaques) dans sa case de 96 px
     let x0 = 96, y0 = 96, x1 = -1, y1 = -1;
     for (let v = 0; v < 96; v++) for (let u = 0; u < 96; u++) if (all[(v * c.width + i * 96 + u) * 4 + 3] > 100) { x0 = Math.min(x0, u); x1 = Math.max(x1, u); y0 = Math.min(y0, v); y1 = Math.max(y1, v); }
-    return PLACE_SCALES.map((f) => {
+    return scales.map((f) => {
       const w = Math.round(48 * f), h = Math.round(w * (y1 - y0 + 1) / (x1 - x0 + 1));
       const t = document.createElement('canvas'); t.width = w; t.height = h;
       const tx = t.getContext('2d', { willReadFrequently: true });
@@ -72,8 +130,8 @@ async function buildIcons() {
       return { w, h, data: tx.getImageData(0, 0, w, h).data };
     });
   });
-  return buildRefs;
 }
+const buildIcons = async () => (buildRefs ||= await loadPlaced('../assets/build.webp', BUILD_ICONS.length, PLACE_SCALES));
 // structure posée dans une case de la parcelle : null (vide), id, '?' ou '~'
 async function readStruct(img, x, y) {
   const s = cellState(img, x, y);
@@ -119,9 +177,31 @@ export async function analyze(frame, img) {
   const findings = [];
 
   setTransform(null);
+  recordBoxes();
+  const res = await analyzeAll(frame, img, W, H, findings);
+  return { ...res, boxes: takeBoxes(), calib: calibInfo(W, H) };
+}
+
+// Calibrage : dès le début du partage, la position de l'interface est prévue d'après la résolution ;
+// dès qu'un panneau est vu, elle est mesurée sur ses titres (recherche à ±100 px) et gardée pour la suite.
+let calib = null, lastKind = 'prévue';
+export function resetCalibration() { calib = null; lastKind = 'prévue'; }
+export function calibInfo(W, H) {
+  const t = calib && calib.W === W && calib.H === H ? calib.t : modelTransform(W, H);
+  return { W, H, s: t.s, ox: Math.round(t.ox), oy: Math.round(t.oy), kind: calib && calib.W === W && calib.H === H ? 'mesurée' : 'prévue', used: lastKind };
+}
+function panelTf(img, W, H) {
+  const m = panelTransform(img);
+  if (m) { calib = { W, H, t: m }; lastKind = 'mesurée sur cette image'; return m; }
+  if (calib && calib.W === W && calib.H === H) { lastKind = 'calibrage gardé'; return calib.t; }
+  lastKind = 'prévue d\'après la résolution';
+  return modelTransform(W, H);
+}
+
+async function analyzeAll(frame, img, W, H, findings) {
   if (looksLikeTree(img)) return analyzeTree(frame, img);
   // panneaux : position et taille de l'interface mesurées sur les titres (panneau de gauche et « SAC »)
-  setTransform(panelTransform(img) || modelTransform(W, H));
+  setTransform(panelTf(img, W, H));
   const r = await analyzePanel(frame, img, W, H, findings);
   setTransform(null);
   if (r) return r;
@@ -181,7 +261,9 @@ async function analyzePanel(frame, img, W, H, findings) {
       const inside = (t.match(/\[(.*)\]?/) || [])[1] || t.slice(18);
       const h = bestMatch(norm(inside.replace(/\]/g, '')), HOUSE_KEYS, 0.6);
       if (h) findings.push({ type: 'house', id: h.id });
-      return { screen: 'Plan de la maison', findings };
+      const plan = h ? await readHousePlan(img, h.id) : null;
+      if (plan) findings.push({ type: 'housePlan', house: h.id, ...plan });
+      return { screen: 'Plan de la maison' + (h ? ' : ' + BASE.find((b) => b.id === h.id).fr : ''), findings };
     }
     if (similarity(t, 'PARCELLE DE TERRAIN') > 0.75) {
       const ht = slotTier(img, slotBox(0, 'first')), ft = slotTier(img, slotBox(1, 'first'));
