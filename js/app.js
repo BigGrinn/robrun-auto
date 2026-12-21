@@ -1,10 +1,10 @@
-import { NODES, BASE, BRANCHES } from './data.js?v=20261221104244';
-import { compute, BASE_BY_ID, HOUSES } from './calc.js?v=20261221104244';
+import { NODES, BASE, BRANCHES } from './data.js?v=20261221104436';
+import { compute, BASE_BY_ID, HOUSES } from './calc.js?v=20261221104436';
 const HOUSE_OK = new Set(HOUSES.map((h) => h.id));
-import { analyze, resetCalibration, calibInfo } from './detect.js?v=20261221104244';
-import { initOcr } from './ocr.js?v=20261221104244';
-import { mountTree, updateTree } from './treeview.js?v=20261221104244';
-import { renderHouse, initPicker, openPicker, emptySlots, slotCat, placeDetected, icon, fixSlots, migrateGrow, toggleTable, toggleUpgrade, togglePanel, clearPanel, renderVehicles, clearCar, MAX_CARS, CAR_BLOCK, setTune, tuneType, TUNE_MULTI, CAR_SLOTS, TUNE_TYPES, allRacks, RACK_SLOTS, securityTargets, STRUCT_MAX } from './houseview.js?v=20261221104244';
+import { analyze, resetCalibration, calibInfo } from './detect.js?v=20261221104436';
+import { initOcr } from './ocr.js?v=20261221104436';
+import { mountTree, updateTree } from './treeview.js?v=20261221104436';
+import { renderHouse, initPicker, openPicker, emptySlots, slotCat, placeDetected, icon, fixSlots, migrateGrow, toggleTable, toggleUpgrade, togglePanel, clearPanel, renderVehicles, clearCar, MAX_CARS, CAR_BLOCK, setTune, tuneType, TUNE_MULTI, CAR_SLOTS, TUNE_TYPES, allRacks, RACK_SLOTS, securityTargets, STRUCT_MAX } from './houseview.js?v=20261221104436';
 
 const $ = (id) => document.getElementById(id);
 const KEY = 'rrauto:v1';
@@ -137,15 +137,6 @@ function bindUi() {
   });
   $('reset').addEventListener('click', () => { if (confirm('Tout effacer ?')) { st = blank(); render(); } });
   $('share').addEventListener('click', toggleShare);
-  // image de test : exactement ce que le site reçoit du partage, à envoyer en cas de souci
-  $('snap').addEventListener('click', () => {
-    if (!canvas.width) return;
-    const a = document.createElement('a');
-    a.download = `robrun-auto-${canvas.width}x${canvas.height}-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.png`;
-    a.href = canvas.toDataURL('image/png');
-    a.click();
-    log(`Image enregistrée (${canvas.width}×${canvas.height}, écran : ${$('screen').textContent})`);
-  });
 }
 
 // bandeau « Annuler » après une poubelle (pas de fenêtre de confirmation)
@@ -186,7 +177,7 @@ async function toggleShare() {
   v.srcObject = stream; await v.play();
   stream.getVideoTracks()[0].addEventListener('ended', stopShare);
   $('share').textContent = 'Arrêter le partage';
-  $('snap').hidden = false; $('previewBox').hidden = false;
+  $('previewBox').hidden = false;
   // calibrage dès l'ouverture du partage, d'après la résolution reçue
   resetCalibration(); lastThumb = null; lastResult = null;
   showCalib(calibInfo(v.videoWidth, v.videoHeight));
@@ -201,7 +192,7 @@ function stopShare() {
   if (stream) stream.getTracks().forEach((t) => t.stop());
   stream = null;
   $('share').textContent = 'Partager ma fenêtre';
-  $('snap').hidden = true; $('frameSize').textContent = ''; $('previewBox').hidden = true; $('calib').hidden = true;
+  $('frameSize').textContent = ''; $('previewBox').hidden = true; $('calib').hidden = true;
   setStatus('Pas de partage en cours.');
   $('screen').textContent = '—';
 }

@@ -1,10 +1,10 @@
 // Reconnaît l'écran affiché dans le jeu et en extrait les informations utiles.
-import { ZONES, toPx, slotBox, slotTier, looksLikeTree, findNodes, fitTree, cellState, cellIcon, sheetIcons, iconDistance, setTransform, panelTransform, modelTransform, recordBoxes, takeBoxes, cellPixels, placedDistance, PLACE_SCALES } from './vision.js?v=20261221104244';
-import { read, parseNumber, norm } from './ocr.js?v=20261221104244';
-import { BASE, NODES } from './data.js?v=20261221104244';
-import { HOUSES, houseByTier, fenceByTier } from './calc.js?v=20261221104244';
-import { CARGO } from './cargo.js?v=20261221104244';
-import { RACK_CAP, CAR_SLOTS, HOUSE_SLOTS } from './houseview.js?v=20261221104244';
+import { ZONES, toPx, slotBox, slotTier, looksLikeTree, findNodes, fitTree, cellState, cellIcon, sheetIcons, iconDistance, setTransform, panelTransform, modelTransform, recordBoxes, takeBoxes, cellPixels, placedDistance, PLACE_SCALES } from './vision.js?v=20261221104436';
+import { read, parseNumber, norm } from './ocr.js?v=20261221104436';
+import { BASE, NODES } from './data.js?v=20261221104436';
+import { HOUSES, houseByTier, fenceByTier } from './calc.js?v=20261221104436';
+import { CARGO } from './cargo.js?v=20261221104436';
+import { RACK_CAP, CAR_SLOTS, HOUSE_SLOTS } from './houseview.js?v=20261221104436';
 
 // ---------- cases d'inventaire ----------
 const CELL_X = [371, 495, 619];
