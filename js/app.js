@@ -1,10 +1,10 @@
-import { NODES, BASE, BRANCHES } from './data.js?v=20261221095542';
-import { compute, BASE_BY_ID, HOUSES } from './calc.js?v=20261221095542';
+import { NODES, BASE, BRANCHES } from './data.js?v=20261221100129';
+import { compute, BASE_BY_ID, HOUSES } from './calc.js?v=20261221100129';
 const HOUSE_OK = new Set(HOUSES.map((h) => h.id));
-import { analyze, resetCalibration, calibInfo } from './detect.js?v=20261221095542';
-import { initOcr } from './ocr.js?v=20261221095542';
-import { mountTree, updateTree } from './treeview.js?v=20261221095542';
-import { renderHouse, initPicker, openPicker, emptySlots, slotCat, placeDetected, icon, fixSlots, migrateGrow, toggleTable, toggleUpgrade, togglePanel, setTune, tuneType, TUNE_MULTI, CAR_SLOTS, TUNE_TYPES, allRacks, RACK_SLOTS, securityTargets, STRUCT_MAX } from './houseview.js?v=20261221095542';
+import { analyze, resetCalibration, calibInfo } from './detect.js?v=20261221100129';
+import { initOcr } from './ocr.js?v=20261221100129';
+import { mountTree, updateTree } from './treeview.js?v=20261221100129';
+import { renderHouse, initPicker, openPicker, emptySlots, slotCat, placeDetected, icon, fixSlots, migrateGrow, toggleTable, toggleUpgrade, togglePanel, setTune, tuneType, TUNE_MULTI, CAR_SLOTS, TUNE_TYPES, allRacks, RACK_SLOTS, securityTargets, STRUCT_MAX } from './houseview.js?v=20261221100129';
 
 const $ = (id) => document.getElementById(id);
 const KEY = 'rrauto:v1';
@@ -248,15 +248,19 @@ function apply(f) {
     }
     case 'tree': {
       // une case change d'état quand deux images de suite sont d'accord
-      const learned = new Set(f.learned);
+      const learned = new Set(f.learned), on = [], off = [];
+      for (const i of f.seen) { const v = learned.has(i); if (confirmed('n' + i, v)) (v ? on : off).push(i); }
+      // règles de l'arbre : une recherche apprise suppose toutes celles d'avant ;
+      // une recherche non apprise exclut toutes celles qui en dépendent (même hors de l'écran).
+      // En cas de contradiction (case d'avant lue non apprise), la case apprise l'emporte.
+      const need = new Set(on);
+      for (const i of on) for (const j of ancestors(i)) need.add(j);
+      const drop = new Set();
+      for (const i of off) if (!need.has(i)) for (const j of descendants(i)) if (!need.has(j)) drop.add(j);
       let added = 0, removed = 0;
-      for (const i of f.seen) {
-        const v = learned.has(i);
-        if (!confirmed('n' + i, v)) continue;
-        if (v && !st.research.has(i)) { st.research.add(i); added++; }
-        if (!v && st.research.has(i)) { st.research.delete(i); removed++; }
-      }
-      if (added || removed) log(`Arbre de Lenny : ${added ? '+' + added + ' recherche' + (added > 1 ? 's' : '') : ''}${added && removed ? ', ' : ''}${removed ? '−' + removed : ''}`);
+      for (const i of need) if (!st.research.has(i)) { st.research.add(i); added++; }
+      for (const i of drop) if (st.research.has(i)) { st.research.delete(i); removed++; }
+      if (added || removed) log(`Arbre de Lenny : ${added ? '+' + added + ' recherche' + (added > 1 ? 's' : '') : ''}${added && removed ? ', ' : ''}${removed ? '−' + removed + ' (corrigé d\'après l\'arbre)' : ''}`);
       return added + removed > 0;
     }
     case 'item': {
