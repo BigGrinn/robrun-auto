@@ -1,0 +1,13 @@
+import { createRequire } from 'module';
+const { chromium } = createRequire(process.env.GROOT + '/')('playwright');
+const b = await chromium.launch(); const p = await b.newPage();
+p.on('dialog', () => console.log('FENÊTRE OUVERTE'));
+await p.goto('http://localhost:8765/');
+await p.evaluate(() => localStorage.setItem('rrauto:v1', JSON.stringify({ bank: 600000, research: [], items: {}, containers: [], slots: {}, growV: 2 })));
+await p.reload();
+console.log('départ', await p.textContent('#counted'));
+await p.click('#reset'); console.log('1er clic :', await p.textContent('#reset'), await p.textContent('#counted'));
+await p.waitForTimeout(4300); console.log('4 s après :', await p.textContent('#reset'), await p.textContent('#counted'));
+await p.click('#reset'); await p.click('#reset'); console.log('2 clics :', await p.textContent('#reset'), await p.textContent('#counted'));
+await p.click('#toast button'); console.log('annuler :', await p.textContent('#counted'));
+await b.close();

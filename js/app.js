@@ -1,10 +1,10 @@
-import { NODES, BASE, BRANCHES } from './data.js?v=20261221105248';
-import { compute, BASE_BY_ID, HOUSES } from './calc.js?v=20261221105248';
+import { NODES, BASE, BRANCHES } from './data.js?v=20261221105420';
+import { compute, BASE_BY_ID, HOUSES } from './calc.js?v=20261221105420';
 const HOUSE_OK = new Set(HOUSES.map((h) => h.id));
-import { analyze, resetCalibration, calibInfo } from './detect.js?v=20261221105248';
-import { initOcr } from './ocr.js?v=20261221105248';
-import { mountTree, updateTree } from './treeview.js?v=20261221105248';
-import { renderHouse, initPicker, openPicker, emptySlots, slotCat, placeDetected, icon, fixSlots, migrateGrow, toggleTable, toggleUpgrade, togglePanel, clearPanel, renderVehicles, clearCar, MAX_CARS, CAR_BLOCK, setTune, tuneType, TUNE_MULTI, CAR_SLOTS, TUNE_TYPES, allRacks, RACK_SLOTS, securityTargets, STRUCT_MAX } from './houseview.js?v=20261221105248';
+import { analyze, resetCalibration, calibInfo } from './detect.js?v=20261221105420';
+import { initOcr } from './ocr.js?v=20261221105420';
+import { mountTree, updateTree } from './treeview.js?v=20261221105420';
+import { renderHouse, initPicker, openPicker, emptySlots, slotCat, placeDetected, icon, fixSlots, migrateGrow, toggleTable, toggleUpgrade, togglePanel, clearPanel, renderVehicles, clearCar, MAX_CARS, CAR_BLOCK, setTune, tuneType, TUNE_MULTI, CAR_SLOTS, TUNE_TYPES, allRacks, RACK_SLOTS, securityTargets, STRUCT_MAX } from './houseview.js?v=20261221105420';
 
 const $ = (id) => document.getElementById(id);
 const KEY = 'rrauto:v1';
@@ -135,7 +135,19 @@ function bindUi() {
     const q = e.target.closest('[data-q]');
     if (q) { const id = q.dataset.q; st.items[id] = (st.items[id] || 0) + +q.dataset.d; if (st.items[id] <= 0) delete st.items[id]; render(); return; }
   });
-  $('reset').addEventListener('click', () => { if (confirm('Tout effacer ?')) { st = blank(); render(); } });
+  // « Tout effacer » : un 1er clic arme le bouton (« Cliquer encore pour confirmer »), le 2e efface ; sans 2e clic, il revient au bout de 4 s
+  let resetTimer = null;
+  $('reset').addEventListener('click', () => {
+    const btn = $('reset');
+    if (!btn.classList.contains('armed')) {
+      btn.classList.add('armed'); btn.dataset.label = btn.textContent; btn.textContent = 'Cliquer encore pour confirmer';
+      resetTimer = setTimeout(() => { btn.classList.remove('armed'); btn.textContent = btn.dataset.label; }, 4000);
+      return;
+    }
+    clearTimeout(resetTimer); btn.classList.remove('armed'); btn.textContent = btn.dataset.label;
+    const before = JSON.stringify({ ...st, research: [...st.research] });
+    st = blank(); render(); undoToast('Effacé : tout le site', before);
+  });
   $('share').addEventListener('click', toggleShare);
 }
 
