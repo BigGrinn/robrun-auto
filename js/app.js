@@ -1,10 +1,10 @@
-import { NODES, BASE, BRANCHES } from './data.js?v=20261221100129';
-import { compute, BASE_BY_ID, HOUSES } from './calc.js?v=20261221100129';
+import { NODES, BASE, BRANCHES } from './data.js?v=20261221100716';
+import { compute, BASE_BY_ID, HOUSES } from './calc.js?v=20261221100716';
 const HOUSE_OK = new Set(HOUSES.map((h) => h.id));
-import { analyze, resetCalibration, calibInfo } from './detect.js?v=20261221100129';
-import { initOcr } from './ocr.js?v=20261221100129';
-import { mountTree, updateTree } from './treeview.js?v=20261221100129';
-import { renderHouse, initPicker, openPicker, emptySlots, slotCat, placeDetected, icon, fixSlots, migrateGrow, toggleTable, toggleUpgrade, togglePanel, setTune, tuneType, TUNE_MULTI, CAR_SLOTS, TUNE_TYPES, allRacks, RACK_SLOTS, securityTargets, STRUCT_MAX } from './houseview.js?v=20261221100129';
+import { analyze, resetCalibration, calibInfo } from './detect.js?v=20261221100716';
+import { initOcr } from './ocr.js?v=20261221100716';
+import { mountTree, updateTree } from './treeview.js?v=20261221100716';
+import { renderHouse, initPicker, openPicker, emptySlots, slotCat, placeDetected, icon, fixSlots, migrateGrow, toggleTable, toggleUpgrade, togglePanel, setTune, tuneType, TUNE_MULTI, CAR_SLOTS, TUNE_TYPES, allRacks, RACK_SLOTS, securityTargets, STRUCT_MAX } from './houseview.js?v=20261221100716';
 
 const $ = (id) => document.getElementById(id);
 const KEY = 'rrauto:v1';
@@ -156,16 +156,16 @@ async function toggleShare() {
   $('share').textContent = 'Arrêter le partage';
   $('snap').hidden = false; $('previewBox').hidden = false;
   // calibrage dès l'ouverture du partage, d'après la résolution reçue
-  resetCalibration();
+  resetCalibration(); lastThumb = null; lastResult = null;
   showCalib(calibInfo(v.videoWidth, v.videoHeight));
   setStatus('Chargement de la lecture de texte…', true);
   await initOcr();
   setStatus('Partage en cours : ouvre tes coffres, ta maison, ta parcelle…', true);
-  timer = setInterval(tick, 700);
+  timer = true; loop();
 }
 
 function stopShare() {
-  clearInterval(timer); timer = null;
+  timer = null;
   if (stream) stream.getTracks().forEach((t) => t.stop());
   stream = null;
   $('share').textContent = 'Partager ma fenêtre';
@@ -174,15 +174,42 @@ function stopShare() {
   $('screen').textContent = '—';
 }
 
+// lecture en continu : une image dès que la précédente est lue (au plus toutes les 0,25 s)
+async function loop() {
+  while (timer) {
+    const t0 = performance.now();
+    await tick();
+    await new Promise((r) => setTimeout(r, Math.max(30, 250 - (performance.now() - t0))));
+  }
+}
+// image presque identique à la précédente : on réutilise sa lecture (la confirmation est alors immédiate)
+const thumb = document.createElement('canvas'); thumb.width = 64; thumb.height = 48;
+const thumbCtx = thumb.getContext('2d', { willReadFrequently: true });
+let lastThumb = null, lastResult = null;
+function sameAsLast(v) {
+  thumbCtx.drawImage(v, 0, 0, 64, 48);
+  const d = thumbCtx.getImageData(0, 0, 64, 48).data;
+  let diff = 0;
+  if (lastThumb && lastThumb.length === d.length) for (let i = 0; i < d.length; i += 4) diff += Math.abs(d[i] - lastThumb[i]) + Math.abs(d[i + 1] - lastThumb[i + 1]) + Math.abs(d[i + 2] - lastThumb[i + 2]);
+  const same = !!lastThumb && diff / (64 * 48 * 3) < 1.5 && lastResult;
+  if (!same) lastThumb = d;
+  return same;
+}
+
 async function tick() {
   const v = $('video');
   if (busy || !v.videoWidth) return;
   busy = true;
   try {
-    canvas.width = v.videoWidth; canvas.height = v.videoHeight;
-    ctx.drawImage(v, 0, 0);
-    const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
-    const { screen, findings, boxes, calib } = await analyze(canvas, img);
+    let res;
+    if (sameAsLast(v) && canvas.width === v.videoWidth && canvas.height === v.videoHeight) res = lastResult;
+    else {
+      canvas.width = v.videoWidth; canvas.height = v.videoHeight;
+      ctx.drawImage(v, 0, 0);
+      const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      res = lastResult = await analyze(canvas, img);
+    }
+    const { screen, findings, boxes, calib } = res;
     showCalib(calib);
     drawPreview(boxes || []);
     $('screen').textContent = screen || '—';

@@ -1,10 +1,10 @@
 // Reconnaît l'écran affiché dans le jeu et en extrait les informations utiles.
-import { ZONES, toPx, slotBox, slotTier, looksLikeTree, findNodes, fitTree, cellState, cellIcon, sheetIcons, iconDistance, setTransform, panelTransform, modelTransform, recordBoxes, takeBoxes, cellPixels, placedDistance, PLACE_SCALES } from './vision.js?v=20261221100129';
-import { read, parseNumber, norm } from './ocr.js?v=20261221100129';
-import { BASE, NODES } from './data.js?v=20261221100129';
-import { HOUSES, houseByTier, fenceByTier } from './calc.js?v=20261221100129';
-import { CARGO } from './cargo.js?v=20261221100129';
-import { RACK_CAP, CAR_SLOTS, HOUSE_SLOTS } from './houseview.js?v=20261221100129';
+import { ZONES, toPx, slotBox, slotTier, looksLikeTree, findNodes, fitTree, cellState, cellIcon, sheetIcons, iconDistance, setTransform, panelTransform, modelTransform, recordBoxes, takeBoxes, cellPixels, placedDistance, PLACE_SCALES } from './vision.js?v=20261221100716';
+import { read, parseNumber, norm } from './ocr.js?v=20261221100716';
+import { BASE, NODES } from './data.js?v=20261221100716';
+import { HOUSES, houseByTier, fenceByTier } from './calc.js?v=20261221100716';
+import { CARGO } from './cargo.js?v=20261221100716';
+import { RACK_CAP, CAR_SLOTS, HOUSE_SLOTS } from './houseview.js?v=20261221100716';
 
 // ---------- cases d'inventaire ----------
 const CELL_X = [371, 495, 619];
@@ -184,7 +184,7 @@ export async function analyze(frame, img) {
 
 // Calibrage : dès le début du partage, la position de l'interface est prévue d'après la résolution ;
 // dès qu'un panneau est vu, elle est mesurée sur ses titres (recherche à ±100 px) et gardée pour la suite.
-let calib = null, lastKind = 'prévue';
+let calib = null, lastKind = 'prévue', panelSeen = false;
 export function resetCalibration() { calib = null; lastKind = 'prévue'; }
 export function calibInfo(W, H) {
   const t = calib && calib.W === W && calib.H === H ? calib.t : modelTransform(W, H);
@@ -192,6 +192,7 @@ export function calibInfo(W, H) {
 }
 function panelTf(img, W, H) {
   const m = panelTransform(img);
+  panelSeen = !!m;
   if (m) { calib = { W, H, t: m }; lastKind = 'mesurée sur cette image'; return m; }
   if (calib && calib.W === W && calib.H === H) { lastKind = 'calibrage gardé'; return calib.t; }
   lastKind = 'prévue d\'après la résolution';
@@ -215,7 +216,7 @@ async function analyzePanel(frame, img, W, H, findings) {
   const known = (s) => ['SYSTEME DE SECURITE', 'PLAN DE STRUCTURE', 'PLAN DE LA MAISON'].some((k) => similarity(s.slice(0, k.length), k) > 0.75)
     || similarity(s, 'PARCELLE DE TERRAIN') > 0.75 || !!bestMatch(s, TITLED);
   let t = '';
-  for (const [dx, dy] of [[0, 0], [2, 0], [0, 1], [-2, 0], [0, -2], [2, 2]]) {
+  for (const [dx, dy] of panelSeen ? [[0, 0], [2, 0], [0, 1], [-2, 0], [0, -2], [2, 2]] : [[0, 0]]) {
     const [x0, y0, x1, y1] = ZONES.panelTitle, s = norm((await read(frame, W, H, [x0 + dx, y0 + dy, x1 + dx, y1 + dy], 'text')).text);
     if (!t) t = s;
     if (known(s)) { t = s; break; }

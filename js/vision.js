@@ -224,10 +224,11 @@ export function fitTree(dets, NODES) {
     }
     // meilleurs décalages candidats
     const cands = [...votes.entries()].sort((a, b) => b[1] - a[1]).slice(0, 25);
+    const grid = nodeGrid(NODES, sc, tol);
     for (const [key] of cands) {
       let oy = ((key % 100003) + 100003) % 100003; if (oy > 50000) oy -= 100003;
       const ox = Math.round((key - oy) / 100003);
-      const r = scoreFit(dets, NODES, sc, ox * bin, oy * bin, tol);
+      const r = scoreFit(dets, grid, ox * bin, oy * bin, tol);
       if (!best || r.inliers > best.inliers || (r.inliers === best.inliers && r.err < best.err)) best = { ...r, scale: sc };
     }
   }
@@ -235,12 +236,25 @@ export function fitTree(dets, NODES) {
   return best;
 }
 
-function scoreFit(dets, NODES, sc, ox, oy, tol) {
+// Grille des cases de l'arbre à une échelle donnée : la case la plus proche ne se cherche que dans
+// les carreaux voisins (même résultat que de parcourir toutes les cases, beaucoup plus vite).
+function nodeGrid(NODES, sc, tol) {
+  const cell = Math.max(tol, 1), map = new Map();
+  for (const n of NODES) {
+    const key = Math.floor(n.x * sc / cell) * 65536 + Math.floor(n.y * sc / cell);
+    if (!map.has(key)) map.set(key, []);
+    map.get(key).push(n);
+  }
+  return { cell, map, sc, NODES };
+}
+
+function scoreFit(dets, grid, ox, oy, tol) {
+  const sc = grid.sc;
   // affinage : recalcule le décalage moyen sur les correspondances
   for (let it = 0; it < 2; it++) {
     let sx = 0, sy = 0, k = 0;
     for (const d of dets) {
-      const m = nearest(d, NODES, sc, ox, oy, tol);
+      const m = nearest(d, grid, ox, oy, tol);
       if (m) { sx += d.cx - m.x * sc; sy += d.cy - m.y * sc; k++; }
     }
     if (k) { ox = sx / k; oy = sy / k; }
@@ -249,17 +263,21 @@ function scoreFit(dets, NODES, sc, ox, oy, tol) {
   const used = new Set();
   let err = 0;
   for (const d of dets) {
-    const m = nearest(d, NODES, sc, ox, oy, tol);
+    const m = nearest(d, grid, ox, oy, tol);
     if (m && !used.has(m.i)) { used.add(m.i); matches.push({ node: m.i, done: d.done, cx: d.cx, cy: d.cy, size: d.size }); err += m.dist; }
   }
   return { matches, inliers: matches.length, err, ox, oy };
 }
 
-function nearest(d, NODES, sc, ox, oy, tol) {
+function nearest(d, grid, ox, oy, tol) {
+  const { cell, map, sc } = grid;
+  const gx = Math.floor((d.cx - ox) / cell), gy = Math.floor((d.cy - oy) / cell);
+  const cand = [];
+  for (let i = gx - 1; i <= gx + 1; i++) for (let j = gy - 1; j <= gy + 1; j++) { const l = map.get(i * 65536 + j); if (l) cand.push(...l); }
+  if (cand.length > 1) cand.sort((a, b) => a.i - b.i); // même ordre que la liste complète (égalités)
   let best = null, bd = tol;
-  for (const n of NODES) {
-    const dx = d.cx - (n.x * sc + ox), dy = d.cy - (n.y * sc + oy);
-    const dist = Math.hypot(dx, dy);
+  for (const n of cand) {
+    const dist = Math.hypot(d.cx - (n.x * sc + ox), d.cy - (n.y * sc + oy));
     if (dist < bd) { bd = dist; best = n; }
   }
   return best ? { ...best, dist: bd } : null;

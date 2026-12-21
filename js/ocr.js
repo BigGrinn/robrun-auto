@@ -1,5 +1,5 @@
 // Lecture de texte (Tesseract.js, exécuté dans le navigateur, fichiers locaux).
-import { toPx } from './vision.js?v=20261221100129';
+import { toPx } from './vision.js?v=20261221100716';
 
 let worker = null, busy = Promise.resolve();
 
@@ -53,6 +53,9 @@ export function read(source, W, H, zone, kind = 'text') {
     const w = await initOcr();
     let c = trim(prepare(source, W, H, zone, kind));
     if (!c) return { text: '', conf: 0 };
+    // même image de texte (pixel pour pixel, après passage en noir et blanc) : même lecture, sans relancer Tesseract
+    const key = kind + ':' + imageKey(c), hit = CACHE.get(key);
+    if (hit) { CACHE.delete(key); CACHE.set(key, hit); return hit; }
     // Tesseract lit mal un caractère isolé (« 0 ») : on le répète 3 fois puis on garde le premier.
     const single = c.width < c.height * 0.8;
     if (single) c = triple(c);
@@ -63,10 +66,26 @@ export function read(source, W, H, zone, kind = 'text') {
     const { data } = await w.recognize(c);
     let text = data.text.trim();
     if (single) text = /^(.)\1\1$/.test(text.replace(/\s/g, '')) ? text[0] : '';
-    return { text, conf: data.confidence };
+    const res = { text, conf: data.confidence };
+    CACHE.set(key, res);
+    if (CACHE.size > 300) CACHE.delete(CACHE.keys().next().value);
+    return res;
   });
   busy = job.catch(() => {});
   return job;
+}
+
+const CACHE = new Map();
+// empreinte d'une image noir et blanc : taille + pixels (noir / blanc), hachage FNV-1a
+function imageKey(c) {
+  const d = c.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, c.width, c.height).data;
+  let h = 2166136261, bits = 0, n = 0;
+  for (let i = 0; i < d.length; i += 4) {
+    bits = (bits << 1) | (d[i] < 128 ? 1 : 0);
+    if (++n === 8) { h = Math.imul(h ^ bits, 16777619); bits = 0; n = 0; }
+  }
+  h = Math.imul(h ^ bits, 16777619);
+  return c.width + 'x' + c.height + ':' + (h >>> 0).toString(36);
 }
 
 // Recadre sur l'encre (pixels sombres) avec une marge blanche. null si vide.
