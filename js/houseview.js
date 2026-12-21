@@ -1,9 +1,9 @@
 // Parcelle de terrain, plan de la maison, systèmes de sécurité et salle de culture,
 // présentés comme dans le jeu : des emplacements à cliquer, remplis avec l'icône de l'objet
 // sur la couleur de son niveau.
-import { BASE, NODES } from './data.js?v=20261221105712';
-import { CARGO } from './cargo.js?v=20261221105712';
-import { BASE_BY_ID, HOUSES, FENCES, ASSET_RATE, FULL_VALUE, CARGO_IDS } from './calc.js?v=20261221105712';
+import { BASE, NODES } from './data.js?v=20261221131906';
+import { CARGO } from './cargo.js?v=20261221131906';
+import { BASE_BY_ID, HOUSES, FENCES, ASSET_RATE, FULL_VALUE, CARGO_IDS } from './calc.js?v=20261221131906';
 
 const ROMAN = ['0', 'I', 'II', 'III', 'IV'];
 const money = (n) => (Math.round(n || 0)).toLocaleString('fr-FR').replace(/\u202f|\u00a0/g, ' ') + ' $';
@@ -495,7 +495,6 @@ export function initPicker(cb) {
   });
 }
 const OTHER_GROUPS = [
-  ['Améliorations de meubles', (b) => b.g === 'upg' && b.s !== 'lab'],
   ['Titres de terrain', (b) => b.s === 'docs'],
 ];
 export function openPicker(kind, n, current) {
@@ -506,7 +505,7 @@ export function openPicker(kind, n, current) {
   }
   const groups = kind === 'other' ? OTHER_GROUPS.map(([label, f]) => [label, BASE.filter((b) => b.p && !slotCat(b.id) && b.s !== 'house' && b.s !== 'fence' && f(b))])
     : [['', kind === 'house' ? BASE.filter((b) => b.s === 'house') : kind === 'fence' ? FENCES : BASE.filter((b) => !b.leak && slotType(curSt, kind, n).accepts(b))]];
-  const title = kind === 'house' ? 'Maison' : kind === 'fence' ? 'Clôture' : kind === 'other' ? 'Ajouter un bien' : kind === 'furn' ? 'Mobilier : ' + slotType(curSt, kind, n).empty.toLowerCase() : kind === 'ctune' || LAB_UPG[kind] ? 'Amélioration : ' + slotType(curSt, kind, n).empty.toLowerCase() : SLOT_CATS[kind].label;
+  const title = kind === 'house' ? 'Maison' : kind === 'fence' ? 'Clôture' : kind === 'other' ? 'Titre de terrain' : kind === 'furn' ? 'Mobilier : ' + slotType(curSt, kind, n).empty.toLowerCase() : kind === 'ctune' || LAB_UPG[kind] ? 'Amélioration : ' + slotType(curSt, kind, n).empty.toLowerCase() : SLOT_CATS[kind].label;
   showPicker(kind, n, current, title, groups);
 }
 function showPicker(kind, n, current, title, groups) {
