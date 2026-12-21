@@ -1,5 +1,5 @@
 // Lecture de texte (Tesseract.js, exécuté dans le navigateur, fichiers locaux).
-import { toPx } from './vision.js?v=20261221104436';
+import { toPx } from './vision.js?v=20261221104608';
 
 let worker = null, busy = Promise.resolve();
 

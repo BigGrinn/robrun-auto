@@ -1,10 +1,10 @@
-import { NODES, BASE, BRANCHES } from './data.js?v=20261221104436';
-import { compute, BASE_BY_ID, HOUSES } from './calc.js?v=20261221104436';
+import { NODES, BASE, BRANCHES } from './data.js?v=20261221104608';
+import { compute, BASE_BY_ID, HOUSES } from './calc.js?v=20261221104608';
 const HOUSE_OK = new Set(HOUSES.map((h) => h.id));
-import { analyze, resetCalibration, calibInfo } from './detect.js?v=20261221104436';
-import { initOcr } from './ocr.js?v=20261221104436';
-import { mountTree, updateTree } from './treeview.js?v=20261221104436';
-import { renderHouse, initPicker, openPicker, emptySlots, slotCat, placeDetected, icon, fixSlots, migrateGrow, toggleTable, toggleUpgrade, togglePanel, clearPanel, renderVehicles, clearCar, MAX_CARS, CAR_BLOCK, setTune, tuneType, TUNE_MULTI, CAR_SLOTS, TUNE_TYPES, allRacks, RACK_SLOTS, securityTargets, STRUCT_MAX } from './houseview.js?v=20261221104436';
+import { analyze, resetCalibration, calibInfo } from './detect.js?v=20261221104608';
+import { initOcr } from './ocr.js?v=20261221104608';
+import { mountTree, updateTree } from './treeview.js?v=20261221104608';
+import { renderHouse, initPicker, openPicker, emptySlots, slotCat, placeDetected, icon, fixSlots, migrateGrow, toggleTable, toggleUpgrade, togglePanel, clearPanel, renderVehicles, clearCar, MAX_CARS, CAR_BLOCK, setTune, tuneType, TUNE_MULTI, CAR_SLOTS, TUNE_TYPES, allRacks, RACK_SLOTS, securityTargets, STRUCT_MAX } from './houseview.js?v=20261221104608';
 
 const $ = (id) => document.getElementById(id);
 const KEY = 'rrauto:v1';
@@ -169,7 +169,12 @@ function log(msg) {
 async function toggleShare() {
   if (stream) return stopShare();
   try {
-    stream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 5 }, audio: false });
+    // Le navigateur demande toujours à la personne ce qu'elle partage (sécurité, impossible à sauter).
+    // On ouvre directement l'onglet « Fenêtre » et on cache les onglets du navigateur (Chrome, Edge).
+    stream = await navigator.mediaDevices.getDisplayMedia({
+      video: { frameRate: 5, displaySurface: 'window' }, audio: false,
+      selfBrowserSurface: 'exclude', surfaceSwitching: 'include', monitorTypeSurfaces: 'include', preferCurrentTab: false,
+    });
   } catch {
     setStatus('Partage annulé.'); return;
   }
