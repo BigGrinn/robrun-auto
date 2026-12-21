@@ -1,0 +1,16 @@
+import { createRequire } from 'module';
+const { chromium } = createRequire(process.env.GROOT + '/')('playwright');
+const b = await chromium.launch(); const p = await b.newPage();
+p.on('pageerror', (e) => console.log('ERR', e.message));
+await p.goto('http://localhost:8765/');
+await p.evaluate(() => localStorage.setItem('rrauto:v1', JSON.stringify({ items: { romanov_r8: 1 }, research: [], containers: [], slots: { car: ['royal_e'] }, growV: 2 })));
+await p.reload();
+const st = () => p.evaluate(() => JSON.stringify(JSON.parse(localStorage.getItem('rrauto:v1')).slots.car) + ' items ' + JSON.stringify(JSON.parse(localStorage.getItem('rrauto:v1')).items));
+console.log('chargé', await st(), await p.textContent('#counted'));
+console.log('hélico affiché :', await p.$$eval('#vehicles .veh-car', (l) => l.map((x) => x.textContent.replace(/\s+/g, ' ').trim().slice(0, 60))));
+await p.click('#vehicles .veh-car.empty [data-slot="car"]');
+console.log('proposés :', await p.$$eval('.picker [data-pick]', (l) => l.map((x) => x.dataset.pick).join(',')));
+await p.click('.pk-close');
+await p.click('#addBtn');
+console.log('autres biens proposés : hélico ?', await p.$$eval('.picker [data-pick]', (l) => l.some((x) => x.dataset.pick === 'romanov_r8')));
+await b.close();

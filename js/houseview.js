@@ -1,9 +1,9 @@
 // Parcelle de terrain, plan de la maison, systèmes de sécurité et salle de culture,
 // présentés comme dans le jeu : des emplacements à cliquer, remplis avec l'icône de l'objet
 // sur la couleur de son niveau.
-import { BASE, NODES } from './data.js?v=20261221103724';
-import { CARGO } from './cargo.js?v=20261221103724';
-import { BASE_BY_ID, HOUSES, FENCES, ASSET_RATE, FULL_VALUE, CARGO_IDS } from './calc.js?v=20261221103724';
+import { BASE, NODES } from './data.js?v=20261221103821';
+import { CARGO } from './cargo.js?v=20261221103821';
+import { BASE_BY_ID, HOUSES, FENCES, ASSET_RATE, FULL_VALUE, CARGO_IDS } from './calc.js?v=20261221103821';
 
 const ROMAN = ['0', 'I', 'II', 'III', 'IV'];
 const money = (n) => (Math.round(n || 0)).toLocaleString('fr-FR').replace(/\u202f|\u00a0/g, ' ') + ' $';
@@ -94,6 +94,8 @@ export const CAR_SLOTS = {
   longhorn_van: { crow: 2, ccargo: 3 }, fukurou_tensa: { crow: 1, ccargo: 1 }, royal_e: { crow: 1, ccargo: 1 },
   longhorn_titan: { crow: 2, ccargo: 1 }, royal_j: { crow: 3, ccargo: 2 }, longhorn_wild: { crow: 1, ccargo: 1 },
   buletti: { crow: 1, ccargo: 0 },
+  // hélicoptère : pas d'améliorations
+  romanov_r8: { crow: 0, ccargo: 0, heli: true },
 };
 // Emplacements par maison et par clôture (relevés en jeu ; « guess » = à confirmer)
 export const HOUSE_SLOTS = {
@@ -296,7 +298,7 @@ export function setTune(st, k, id) {
 // une cargaison compte si son rayonnage est posé et a cette place
 // amélioration, sac de coffre, porte-bagages : comptés si leur voiture est là et a cette place
 function carSlotOk(st, kind, i) {
-  if (kind === 'ctune') return !!st.slots.car[Math.floor(i / TUNE_TYPES.length)] && !TUNE_MULTI.has(i % TUNE_TYPES.length);
+  if (kind === 'ctune') { const id = st.slots.car[Math.floor(i / TUNE_TYPES.length)]; return !!id && !CAR_SLOTS[id]?.heli && !TUNE_MULTI.has(i % TUNE_TYPES.length); }
   if (kind === 'crow' || kind === 'ccargo') return i % CAR_BLOCK < (CAR_SLOTS[st.slots.car[Math.floor(i / CAR_BLOCK)]]?.[kind] ?? 0);
   return true;
 }
@@ -315,13 +317,15 @@ export function renderVehicles(st) {
   const n = Math.min(MAX_CARS, cars.reduce((m, id, i) => (id ? i + 1 : m), 0) + 1);
   el.innerHTML = Array.from({ length: n }, (_, i) => {
     const id = cars[i], b = id ? BASE_BY_ID.get(id) : null;
-    if (!b) return `<div class="veh-car empty">${slot('car', i, null)}<p class="muted small">Clique pour ajouter une voiture.</p></div>`;
+    if (!b) return `<div class="veh-car empty">${slot('car', i, null)}<p class="muted small">Clique pour ajouter un véhicule.</p></div>`;
     const cap = CAR_SLOTS[id];
+    const head = `<div class="veh-head">${slot('car', i, id)}<div><b>${esc(b.fr)}</b><small>${money(b.p)} · compté ${money(b.p * ASSET_RATE)}</small></div></div>`;
+    if (cap.heli) return `<div class="veh-car">${head}<p class="muted small">Hélicoptère : pas d'améliorations.</p></div>`;
     const tune = TUNE_TYPES.map((_, k) => (TUNE_MULTI.has(k) ? '' : slot('ctune', i * T + k, st.slots.ctune[i * T + k]))).join('');
     const row = (kind, label) => cap[kind] ? `<p class="pl-sub">${label} <small>(${cap[kind]} place${cap[kind] > 1 ? 's' : ''})</small></p>
       <div class="sl-grid">${Array.from({ length: cap[kind] }, (_, j) => slot(kind, i * CAR_BLOCK + j, st.slots[kind][i * CAR_BLOCK + j])).join('')}</div>`
       : `<p class="pl-sub">${label} <small>(pas de place sur cette voiture)</small></p>`;
-    return `<div class="veh-car"><div class="veh-head">${slot('car', i, id)}<div><b>${esc(b.fr)}</b><small>${money(b.p)} · compté ${money(b.p * ASSET_RATE)}</small></div></div>
+    return `<div class="veh-car">${head}
       <p class="pl-sub">Améliorations <small>(une de chaque type)</small></p><div class="sl-grid">${tune}</div>
       ${row('crow', 'Sacs de coffre')}${row('ccargo', 'Porte-bagages')}</div>`;
   }).join('');
@@ -491,7 +495,6 @@ export function initPicker(cb) {
   });
 }
 const OTHER_GROUPS = [
-  ['Hélicoptère', (b) => b.s === 'cars' && !(b.id in CAR_SLOTS)],
   ['Améliorations de meubles', (b) => b.g === 'upg' && b.s !== 'lab'],
   ['Titres de terrain', (b) => b.s === 'docs'],
 ];
