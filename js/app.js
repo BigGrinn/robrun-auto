@@ -1,10 +1,10 @@
-import { NODES, BASE, BRANCHES } from './data.js?v=20261221101813';
-import { compute, BASE_BY_ID, HOUSES } from './calc.js?v=20261221101813';
+import { NODES, BASE, BRANCHES } from './data.js?v=20261221102502';
+import { compute, BASE_BY_ID, HOUSES } from './calc.js?v=20261221102502';
 const HOUSE_OK = new Set(HOUSES.map((h) => h.id));
-import { analyze, resetCalibration, calibInfo } from './detect.js?v=20261221101813';
-import { initOcr } from './ocr.js?v=20261221101813';
-import { mountTree, updateTree } from './treeview.js?v=20261221101813';
-import { renderHouse, initPicker, openPicker, emptySlots, slotCat, placeDetected, icon, fixSlots, migrateGrow, toggleTable, toggleUpgrade, togglePanel, clearPanel, setTune, tuneType, TUNE_MULTI, CAR_SLOTS, TUNE_TYPES, allRacks, RACK_SLOTS, securityTargets, STRUCT_MAX } from './houseview.js?v=20261221101813';
+import { analyze, resetCalibration, calibInfo } from './detect.js?v=20261221102502';
+import { initOcr } from './ocr.js?v=20261221102502';
+import { mountTree, updateTree } from './treeview.js?v=20261221102502';
+import { renderHouse, initPicker, openPicker, emptySlots, slotCat, placeDetected, icon, fixSlots, migrateGrow, toggleTable, toggleUpgrade, togglePanel, clearPanel, renderVehicles, clearCar, MAX_CARS, CAR_BLOCK, setTune, tuneType, TUNE_MULTI, CAR_SLOTS, TUNE_TYPES, allRacks, RACK_SLOTS, securityTargets, STRUCT_MAX } from './houseview.js?v=20261221102502';
 
 const $ = (id) => document.getElementById(id);
 const KEY = 'rrauto:v1';
@@ -30,6 +30,10 @@ function load() {
       s.slots.cont = s.slots.cont.map((id) => { if (id && /^cage_/.test(id)) { s.slots.rack.push(id); return null; } return id; });
       if (s.house && !HOUSE_OK.has(s.house)) s.house = null; // le manoir n'est pas en jeu
       if (!s.slots.car[0]) { const car = Object.keys(s.items).find((id) => id in CAR_SLOTS); if (car) { s.slots.car[0] = car; if (--s.items[car] <= 0) delete s.items[car]; } }
+      // les autres voitures des biens ont aussi leur place, avec leurs améliorations
+      for (const id of Object.keys(s.items)) while (id in CAR_SLOTS && s.items[id] > 0 && s.slots.car.filter(Boolean).length < MAX_CARS) {
+        const i = s.slots.car.findIndex((x) => !x); s.slots.car[i < 0 ? s.slots.car.length : i] = id; if (--s.items[id] <= 0) delete s.items[id];
+      }
       if (s.slots.car[0]) for (const id of Object.keys(s.items)) { const k = tuneType(id); if (k >= 0 && !s.slots.ctune[k]) { while (s.slots.ctune.length <= k) s.slots.ctune.push(null); s.slots.ctune[k] = id; if (--s.items[id] <= 0) delete s.items[id]; } }
       for (const k of TUNE_MULTI) { const id = s.slots.ctune[k]; if (id) { s.slots[/^trunk_/.test(id) ? 'crow' : 'ccargo'].push(id); s.slots.ctune[k] = null; } }
       migrateGrow(s);
@@ -63,6 +67,7 @@ function render() {
   $('containers').classList.toggle('dim', st.houseCash != null);
   $('lenny').checked = st.lenny;
   renderHouse(st);
+  renderVehicles(st);
 
   $('containers').tBodies[0].innerHTML = st.containers.length
     ? st.containers.map((c, i) => `<tr><td>${esc(c.title)}</td><td class="num">${money(c.amount)}</td><td><button class="x" data-del="${i}" title="Retirer">✕</button></td></tr>`).join('')
@@ -112,7 +117,7 @@ function bindUi() {
     }
     const del = e.target.closest('[data-del]');
     if (del) { st.containers.splice(+del.dataset.del, 1); render(); return; }
-    const sl = e.target.closest('.plan [data-slot]');
+    const sl = e.target.closest('.plan [data-slot], #vehicles [data-slot]');
     if (sl) {
       const k = sl.dataset.slot, n = +sl.dataset.n;
       openPicker(k, n, k === 'house' || k === 'fence' ? st[k] : st.slots[k][n]);
@@ -305,7 +310,7 @@ function apply(f) {
     case 'item': {
       if (!confirmed('i', f.id)) return false;
       if (slotCat(f.id)) { if (!placeDetected(st, f.id)) return false; log(name(f.id) + ' posé dans le plan'); return true; }
-      if (f.id in CAR_SLOTS && st.house && !st.slots.car[0] && !st.items[f.id]) { st.slots.car[0] = f.id; log(name(f.id) + ' garé dans la maison'); return true; }
+      if (f.id in CAR_SLOTS) { if (st.slots.car.includes(f.id)) return false; placeCar(f.id); log(name(f.id) + ' ajoutée aux véhicules'); return true; }
       if (st.items[f.id] || st.slots.car.includes(f.id)) return false;
       st.items[f.id] = 1; log(name(f.id) + ' ajouté (ajuste la quantité si tu en as plusieurs)'); return true;
     }
@@ -321,17 +326,15 @@ function apply(f) {
     case 'carHood': case 'carTrunk': {
       if (!confirmed(f.type, JSON.stringify(f))) return false;
       let changed = false;
-      if (st.slots.car[0] !== f.car) {
-        if (st.slots.car[0] || !st.house) return false;
-        st.slots.car[0] = f.car; changed = true; log(name(f.car) + ' garé dans la maison');
-      }
+      let ci = st.slots.car.indexOf(f.car);
+      if (ci < 0) { ci = placeCar(f.car); if (ci < 0) return false; changed = true; log(name(f.car) + ' ajoutée aux véhicules'); }
       let n = 0;
       if (f.type === 'carHood') {
         for (const p of f.parts) {
           const k = TUNE_TYPES.findIndex((l) => l[0].id.replace(/_\d$/, '') === p.key);
-          if (k >= 0) n += setCells(st.slots.ctune, k, [p.id]);
+          if (k >= 0) n += setCells(st.slots.ctune, ci * TUNE_TYPES.length + k, [p.id]);
         }
-      } else n = setCells(st.slots.crow, 0, f.crow) + setCells(st.slots.ccargo, 0, f.ccargo);
+      } else n = setCells(st.slots.crow, ci * CAR_BLOCK, f.crow) + setCells(st.slots.ccargo, ci * CAR_BLOCK, f.ccargo);
       if (n) log(`${name(f.car)} : ${f.type === 'carHood' ? 'améliorations du capot' : 'coffre'} mis à jour`);
       return changed || n > 0;
     }
@@ -378,6 +381,14 @@ function apply(f) {
   }
   return false;
 }
+// voiture détectée : première place libre de la partie Véhicules (−1 si plein)
+function placeCar(id) {
+  let i = st.slots.car.findIndex((x) => !x);
+  if (i < 0) i = st.slots.car.length;
+  if (i >= MAX_CARS) return -1;
+  st.slots.car[i] = id;
+  return i;
+}
 // écrit les cases lues à partir de start ; '~' (cachée) et '?' (non reconnue) ne changent rien. Renvoie le nombre de changements.
 function setCells(arr, start, cells) {
   let n = 0;
@@ -397,7 +408,7 @@ mountTree($('tree'), toggleResearch);
 initPicker((kind, n, id) => {
   if (kind === 'other') { if (id) st.items[id] = (st.items[id] || 0) + 1; }
   else if (kind === 'house' || kind === 'fence') st[kind] = id;
-  else { if (kind === 'gtable') toggleTable(n, !!id); st.slots[kind][n] = id; for (let i = st.slots[kind].length - 1; i >= 0 && !st.slots[kind][i]; i--) st.slots[kind].length = i; }
+  else { if (kind === 'gtable') toggleTable(n, !!id); if (kind === 'car' && !id) clearCar(st, n); st.slots[kind][n] = id; for (let i = st.slots[kind].length - 1; i >= 0 && !st.slots[kind][i]; i--) st.slots[kind].length = i; }
   render();
 });
 bindUi();

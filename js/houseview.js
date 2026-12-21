@@ -1,9 +1,9 @@
 // Parcelle de terrain, plan de la maison, systèmes de sécurité et salle de culture,
 // présentés comme dans le jeu : des emplacements à cliquer, remplis avec l'icône de l'objet
 // sur la couleur de son niveau.
-import { BASE, NODES } from './data.js?v=20261221101813';
-import { CARGO } from './cargo.js?v=20261221101813';
-import { BASE_BY_ID, HOUSES, FENCES, ASSET_RATE, FULL_VALUE, CARGO_IDS } from './calc.js?v=20261221101813';
+import { BASE, NODES } from './data.js?v=20261221102502';
+import { CARGO } from './cargo.js?v=20261221102502';
+import { BASE_BY_ID, HOUSES, FENCES, ASSET_RATE, FULL_VALUE, CARGO_IDS } from './calc.js?v=20261221102502';
 
 const ROMAN = ['0', 'I', 'II', 'III', 'IV'];
 const money = (n) => (Math.round(n || 0)).toLocaleString('fr-FR').replace(/\u202f|\u00a0/g, ' ') + ' $';
@@ -87,6 +87,9 @@ export function allRacks(st) {
 }
 export const RACK_SLOTS = RACK_BLOCK;
 // coffre de chaque voiture (robrun.info) : places pour les sacs de coffre (rangées) et les porte-bagages (cargaison)
+// voitures (partie Biens) : chaque voiture n a ses places à partir de n × TUNE_TYPES.length (améliorations)
+// et de n × CAR_BLOCK (sacs de coffre, porte-bagages)
+export const MAX_CARS = 8, CAR_BLOCK = 3;
 export const CAR_SLOTS = {
   longhorn_van: { crow: 2, ccargo: 3 }, fukurou_tensa: { crow: 1, ccargo: 1 }, royal_e: { crow: 1, ccargo: 1 },
   longhorn_titan: { crow: 2, ccargo: 1 }, royal_j: { crow: 3, ccargo: 2 }, longhorn_wild: { crow: 1, ccargo: 1 },
@@ -95,8 +98,8 @@ export const CAR_SLOTS = {
 // Emplacements par maison et par clôture (relevés en jeu ; « guess » = à confirmer)
 export const HOUSE_SLOTS = {
   // mobilier : chaque emplacement n'accepte qu'un type de meuble (silhouette dans le jeu)
-  trailer: { furn: ['bench', 'collection'], cont: 2, rack: 1, car: 1, hfuse: 9, hmod: 3 },
-  small_house: { furn: ['bench', 'bench', 'first_aid', 'collection'], cont: 7, rack: 2, car: 1, hfuse: 27, hmod: 3 },
+  trailer: { furn: ['bench', 'collection'], cont: 2, rack: 1, hfuse: 9, hmod: 3 },
+  small_house: { furn: ['bench', 'bench', 'first_aid', 'collection'], cont: 7, rack: 2, hfuse: 27, hmod: 3 },
 };
 export const FENCE_SLOTS = {
   farm_fence: { ffuse: 0, fmod: 0, fwire: 0, none: true },
@@ -124,7 +127,7 @@ const FURN_TYPES = {
 };
 // type d'un emplacement précis (le mobilier dépend de la maison et de la place)
 function slotType(st, kind, n) {
-  if (kind === 'ctune' && TUNE_TYPES[n]) return TUNE_SLOT[n];
+  if (kind === 'ctune') return TUNE_SLOT[n % TUNE_TYPES.length];
   if (LAB_UPG[kind]) { const id = LAB_UPG[kind].types[n % LAB_UPG[kind].types.length], b = BASE_BY_ID.get(id); return { empty: b.fr, accepts: (x) => x.id === id }; }
   const spec = kind === 'furn' && st.house ? HOUSE_SLOTS[st.house]?.furn : null;
   return Array.isArray(spec) && FURN_TYPES[spec[n]] ? FURN_TYPES[spec[n]] : SLOT_CATS[kind];
@@ -149,12 +152,13 @@ export const emptySlots = () => Object.fromEntries(Object.keys(SLOT_CATS).map((k
 export function capacity(st, kind, maxCap = false) {
   if (kind === 'sfuse') return STRUCT_SLOTS * SFUSE_BLOCK;
   if (kind === 'smod') return STRUCT_SLOTS * SMOD_BLOCK;
-  if (kind === 'ctune') return TUNE_TYPES.length;
+  if (kind === 'car') return MAX_CARS;
+  if (kind === 'ctune') return MAX_CARS * TUNE_TYPES.length;
   if (LAB_FURN[kind]) return STRUCT_SLOTS;
   if (PER_STRUCT[kind]) return STRUCT_SLOTS * PER_STRUCT[kind];
   if (kind === 'rcargo') return (HOUSE_RACKS + STRUCT_SLOTS * STRUCT_RACKS) * RACK_BLOCK;
   if (LAB_UPG[kind]) return STRUCT_SLOTS * LAB_UPG[kind].types.length;
-  if (kind === 'crow' || kind === 'ccargo') return CAR_SLOTS[st.slots.car[0]]?.[kind] ?? 0;
+  if (kind === 'crow' || kind === 'ccargo') return MAX_CARS * CAR_BLOCK;
   if (kind === 'struct') return STRUCT_SLOTS;
   if (kind in PER_ROOM) return PER_ROOM[kind] * growRooms(st);
   if (FENCE_KINDS.has(kind)) return st.fence ? FENCE_SLOTS[st.fence]?.[kind] ?? 0 : 0;
@@ -165,7 +169,7 @@ export function capacity(st, kind, maxCap = false) {
 export function slotItems(st) {
   const out = [];
   for (const kind of Object.keys(SLOT_CATS)) (st.slots[kind] || []).slice(0, capacity(st, kind, true)).forEach((id, i) => {
-    if (id && (tableOf(kind, i) == null || tableHas(st, tableOf(kind, i))) && (kind !== 'ctune' || (st.slots.car[0] && !TUNE_MULTI.has(i))) && structSlotOk(st, kind, i) && labSlotOk(st, kind, i) && rackSlotOk(st, kind, i)) out.push(id);
+    if (id && (tableOf(kind, i) == null || tableHas(st, tableOf(kind, i))) && carSlotOk(st, kind, i) && structSlotOk(st, kind, i) && labSlotOk(st, kind, i) && rackSlotOk(st, kind, i)) out.push(id);
   });
   return out;
 }
@@ -290,6 +294,38 @@ export function setTune(st, k, id) {
 }
 // meuble de labo : compté si la structure à cette place est un laboratoire ; amélioration : si son meuble est posé
 // une cargaison compte si son rayonnage est posé et a cette place
+// amélioration, sac de coffre, porte-bagages : comptés si leur voiture est là et a cette place
+function carSlotOk(st, kind, i) {
+  if (kind === 'ctune') return !!st.slots.car[Math.floor(i / TUNE_TYPES.length)] && !TUNE_MULTI.has(i % TUNE_TYPES.length);
+  if (kind === 'crow' || kind === 'ccargo') return i % CAR_BLOCK < (CAR_SLOTS[st.slots.car[Math.floor(i / CAR_BLOCK)]]?.[kind] ?? 0);
+  return true;
+}
+// une voiture retirée emporte ses améliorations
+export function clearCar(st, n) {
+  const T = TUNE_TYPES.length;
+  for (let i = n * T; i < (n + 1) * T; i++) st.slots.ctune[i] = null;
+  for (const k of ['crow', 'ccargo']) for (let i = n * CAR_BLOCK; i < (n + 1) * CAR_BLOCK; i++) st.slots[k][i] = null;
+}
+// partie Véhicules de Biens : chaque voiture avec ses places, puis une place libre pour en ajouter une
+export function renderVehicles(st) {
+  curSt = st;
+  const el = document.getElementById('vehicles');
+  if (!el) return;
+  const T = TUNE_TYPES.length, cars = st.slots.car;
+  const n = Math.min(MAX_CARS, cars.reduce((m, id, i) => (id ? i + 1 : m), 0) + 1);
+  el.innerHTML = Array.from({ length: n }, (_, i) => {
+    const id = cars[i], b = id ? BASE_BY_ID.get(id) : null;
+    if (!b) return `<div class="veh-car empty">${slot('car', i, null)}<p class="muted small">Clique pour ajouter une voiture.</p></div>`;
+    const cap = CAR_SLOTS[id];
+    const tune = TUNE_TYPES.map((_, k) => (TUNE_MULTI.has(k) ? '' : slot('ctune', i * T + k, st.slots.ctune[i * T + k]))).join('');
+    const row = (kind, label) => cap[kind] ? `<p class="pl-sub">${label} <small>(${cap[kind]} place${cap[kind] > 1 ? 's' : ''})</small></p>
+      <div class="sl-grid">${Array.from({ length: cap[kind] }, (_, j) => slot(kind, i * CAR_BLOCK + j, st.slots[kind][i * CAR_BLOCK + j])).join('')}</div>`
+      : `<p class="pl-sub">${label} <small>(pas de place sur cette voiture)</small></p>`;
+    return `<div class="veh-car"><div class="veh-head">${slot('car', i, id)}<div><b>${esc(b.fr)}</b><small>${money(b.p)} · compté ${money(b.p * ASSET_RATE)}</small></div></div>
+      <p class="pl-sub">Améliorations <small>(une de chaque type)</small></p><div class="sl-grid">${tune}</div>
+      ${row('crow', 'Sacs de coffre')}${row('ccargo', 'Porte-bagages')}</div>`;
+  }).join('');
+}
 function rackSlotOk(st, kind, i) {
   if (kind !== 'rcargo') return true;
   const r = allRacks(st).find((x) => x.j === Math.floor(i / RACK_BLOCK));
@@ -339,7 +375,6 @@ export function clearPanel(st, key) {
   if (what === 'parcel') { st.house = null; st.fence = null; wipe('struct'); }
   else if (what === 'plan') ['furn', 'cont', 'rack'].forEach((x) => wipe(x));
   else if (what === 'racks') wipe('rcargo');
-  else if (what === 'car') ['car', 'ctune', 'crow', 'ccargo'].forEach((x) => wipe(x));
   else if (what === 'house') ['hfuse', 'hmod'].forEach((x) => wipe(x));
   else if (what === 'fence') ['ffuse', 'fmod', 'fwire'].forEach((x) => wipe(x));
   else if (what === 'ssec') { wipe('sfuse', k * SFUSE_BLOCK, SFUSE_BLOCK); wipe('smod', k * SMOD_BLOCK, SMOD_BLOCK); }
@@ -390,12 +425,6 @@ export function renderHouse(st) {
         `${esc(BASE_BY_ID.get(id).fr)}${racks.some((r) => r.where !== where) ? ' (' + where + ')' : ''} <small>(${RACK_CAP[id]} places · ${money(st.slots.rcargo.slice(j * RACK_BLOCK, j * RACK_BLOCK + RACK_CAP[id]).reduce((a, x) => a + (x ? BASE_BY_ID.get(x)?.p || 0 : 0), 0))})</small>`,
         j * RACK_BLOCK, RACK_CAP[id])).join(''), 'Les cargaisons comptent à 100 % de leur valeur.', 'racks'));
     }
-    const car = st.slots.car[0] ? BASE_BY_ID.get(st.slots.car[0]) : null;
-    out.push(panel(`Véhicule${car ? ` [${esc(car.fr)}]` : ''}`, `<p class="pl-sub">Voiture</p><div class="sl-grid">${slot('car', 0, st.slots.car[0])}</div>`
-      + (car ? `<p class="pl-sub">Améliorations <small>(une de chaque type)</small></p><div class="sl-grid">${TUNE_TYPES.map((_, k) => TUNE_MULTI.has(k) ? '' : slot('ctune', k, st.slots.ctune[k])).join('')}</div>`
-        + section(st, 'crow', `Sacs de coffre <small>(${capacity(st, 'crow')} place${capacity(st, 'crow') > 1 ? 's' : ''})</small>`)
-        + (capacity(st, 'ccargo') ? section(st, 'ccargo', `Porte-bagages <small>(${capacity(st, 'ccargo')} place${capacity(st, 'ccargo') > 1 ? 's' : ''})</small>`) : '<p class="pl-sub">Porte-bagages <small>(pas de place sur cette voiture)</small></p>') : ''),
-      car ? '' : 'Clique sur la place pour garer ta voiture, puis choisis ses améliorations.', 'car'));
     out.push(panel(`Système de sécurité [${esc(house.fr)}]`, section(st, 'hfuse') + section(st, 'hmod'), g, 'house'));
   } else out.push(panel('Plan de la maison', '', 'Choisis d\'abord ta maison dans la parcelle.'));
   if (fence) {
@@ -462,8 +491,7 @@ export function initPicker(cb) {
   });
 }
 const OTHER_GROUPS = [
-  ['Véhicules', (b) => b.s === 'cars'],
-  ['Améliorations de voiture', (b) => b.s === 'tune'],
+  ['Hélicoptère', (b) => b.s === 'cars' && !(b.id in CAR_SLOTS)],
   ['Améliorations de meubles', (b) => b.g === 'upg' && b.s !== 'lab'],
   ['Titres de terrain', (b) => b.s === 'docs'],
 ];
