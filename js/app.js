@@ -1,10 +1,10 @@
-import { NODES, BASE, BRANCHES } from './data.js?v=20261221100716';
-import { compute, BASE_BY_ID, HOUSES } from './calc.js?v=20261221100716';
+import { NODES, BASE, BRANCHES } from './data.js?v=20261221100824';
+import { compute, BASE_BY_ID, HOUSES } from './calc.js?v=20261221100824';
 const HOUSE_OK = new Set(HOUSES.map((h) => h.id));
-import { analyze, resetCalibration, calibInfo } from './detect.js?v=20261221100716';
-import { initOcr } from './ocr.js?v=20261221100716';
-import { mountTree, updateTree } from './treeview.js?v=20261221100716';
-import { renderHouse, initPicker, openPicker, emptySlots, slotCat, placeDetected, icon, fixSlots, migrateGrow, toggleTable, toggleUpgrade, togglePanel, setTune, tuneType, TUNE_MULTI, CAR_SLOTS, TUNE_TYPES, allRacks, RACK_SLOTS, securityTargets, STRUCT_MAX } from './houseview.js?v=20261221100716';
+import { analyze, resetCalibration, calibInfo } from './detect.js?v=20261221100824';
+import { initOcr } from './ocr.js?v=20261221100824';
+import { mountTree, updateTree } from './treeview.js?v=20261221100824';
+import { renderHouse, initPicker, openPicker, emptySlots, slotCat, placeDetected, icon, fixSlots, migrateGrow, toggleTable, toggleUpgrade, togglePanel, clearPanel, setTune, tuneType, TUNE_MULTI, CAR_SLOTS, TUNE_TYPES, allRacks, RACK_SLOTS, securityTargets, STRUCT_MAX } from './houseview.js?v=20261221100824';
 
 const $ = (id) => document.getElementById(id);
 const KEY = 'rrauto:v1';
@@ -98,6 +98,20 @@ function bindUi() {
   $('lenny').addEventListener('change', () => { st.lenny = $('lenny').checked; render(); });
   $('addBtn').addEventListener('click', () => openPicker('other', 0, null));
   document.addEventListener('click', (e) => {
+    // poubelle : vide un panneau ou une partie de la page (après confirmation)
+    const tr = e.target.closest('[data-clear]');
+    if (tr) {
+      const k = tr.dataset.clear;
+      const what = { money: 'l\'argent', items: 'les biens', perso: 'le personnage', base: 'toute la base', research: 'toutes les recherches cochées' }[k] || 'ce panneau';
+      if (!confirm(`Effacer ${what} ?`)) return;
+      if (k === 'money') Object.assign(st, { containers: [], houseCash: null, bank: 0, launderStock: 0, extraMoney: 0, extraGoods: 0 });
+      else if (k === 'items') Object.assign(st, { items: {}, extraAssets: 0 });
+      else if (k === 'perso') Object.assign(st, { authority: null, lenny: false });
+      else if (k === 'base') Object.assign(st, { house: null, fence: null, slots: emptySlots() });
+      else if (k === 'research') st.research.clear();
+      else clearPanel(st, k);
+      render(); return;
+    }
     const del = e.target.closest('[data-del]');
     if (del) { st.containers.splice(+del.dataset.del, 1); render(); return; }
     const sl = e.target.closest('.plan [data-slot]');

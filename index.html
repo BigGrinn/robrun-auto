@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ROB RUN : calculateur de peine automatique</title>
 <meta name="description" content="Partage ta fenêtre ROB RUN : l'argent, la maison, les véhicules et la peine se remplissent tout seuls. Tout est analysé dans ton navigateur.">
-<link rel="stylesheet" href="css/style.css?v=20261221100716">
+<link rel="stylesheet" href="css/style.css?v=20261221100824">
 </head>
 <body>
 <header class="top">
@@ -54,7 +54,7 @@
 
   <div class="grid">
     <section class="card">
-      <h2>Argent <small>compté à 100 %</small></h2>
+      <h2>Argent <small>compté à 100 %</small> <button type="button" class="trash" data-clear="money" title="Effacer l'argent" aria-label="Effacer l'argent"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path fill="currentColor" d="M9 3h6l1 2h4v2H4V5h4l1-2zm-3 6h12l-1 12H7L6 9zm4 2v8h2v-8h-2zm4 0v8h-2v-8h2z"/></svg></button></h2>
       <label class="field"><span>Argent liquide de la maison (en haut à droite des Livraisons)</span><input id="houseCash" type="text" inputmode="numeric" placeholder="ouvre les Livraisons (H)"></label>
       <table class="rows" id="containers"><tbody></tbody></table>
       <p id="containersNote" class="muted small" hidden>Les coffres ci-dessus sont déjà inclus dans l'argent de la maison : ils ne sont pas comptés deux fois.</p>
@@ -66,7 +66,7 @@
     </section>
 
     <section class="card">
-      <h2>Biens <small>comptés à 40 % du prix d'achat ; titres de terrain à 100 %</small></h2>
+      <h2>Biens <small>comptés à 40 % du prix d'achat ; titres de terrain à 100 %</small> <button type="button" class="trash" data-clear="items" title="Effacer les biens" aria-label="Effacer les biens"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path fill="currentColor" d="M9 3h6l1 2h4v2H4V5h4l1-2zm-3 6h12l-1 12H7L6 9zm4 2v8h2v-8h-2zm4 0v8h-2v-8h2z"/></svg></button></h2>
       <p class="muted small">Ce que tu as posé chez toi se choisit dans « Ta base », plus bas. Ici : véhicules, améliorations de voiture et de meubles, titres de terrain.</p>
       <div id="items"></div>
       <button id="addBtn" class="btn add-other" type="button">+ Ajouter un bien</button>
@@ -75,20 +75,20 @@
     </section>
 
     <section class="card">
-      <h2>Personnage</h2>
+      <h2>Personnage <button type="button" class="trash" data-clear="perso" title="Effacer le personnage" aria-label="Effacer le personnage"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path fill="currentColor" d="M9 3h6l1 2h4v2H4V5h4l1-2zm-3 6h12l-1 12H7L6 9zm4 2v8h2v-8h-2zm4 0v8h-2v-8h2z"/></svg></button></h2>
       <label class="field"><span>Peine actuelle (écran Autorité)</span><input id="authority" type="text" inputmode="numeric" placeholder="ex. 234"></label>
       <label class="check"><input id="lenny" type="checkbox"> Dette de Lenny payée (1 000 000 $ en argent propre) : +10 ans</label>
     </section>
   </div>
 
   <section class="card">
-    <h2>Ta base <small>biens à 40 % du prix d'achat, buissons à 100 %</small></h2>
+    <h2>Ta base <small>biens à 40 % du prix d'achat, buissons à 100 %</small> <button type="button" class="trash" data-clear="base" title="Vider toute la base" aria-label="Vider toute la base"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path fill="currentColor" d="M9 3h6l1 2h4v2H4V5h4l1-2zm-3 6h12l-1 12H7L6 9zm4 2v8h2v-8h-2zm4 0v8h-2v-8h2z"/></svg></button></h2>
     <p class="muted small">Clique sur un emplacement pour choisir ce que tu y as posé, comme dans le jeu. Pendant le partage, ouvrir ta parcelle ou un meuble en jeu les remplit tout seul. Les systèmes de sécurité apparaissent quand la maison ou la clôture est choisie, la salle de culture quand elle est posée dans la parcelle.</p>
     <div id="plans" class="plans"></div>
   </section>
 
   <section class="card">
-    <h2>Recherches de Lenny <small>comptées à 100 %</small> <span class="sum-inline">Total : <strong id="sumResearch">0 $</strong></span></h2>
+    <h2>Recherches de Lenny <small>comptées à 100 %</small> <button type="button" class="trash" data-clear="research" title="Effacer les recherches cochées" aria-label="Effacer les recherches cochées"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path fill="currentColor" d="M9 3h6l1 2h4v2H4V5h4l1-2zm-3 6h12l-1 12H7L6 9zm4 2v8h2v-8h-2zm4 0v8h-2v-8h2z"/></svg></button> <span class="sum-inline">Total : <strong id="sumResearch">0 $</strong></span></h2>
     <p class="muted small">Pendant le partage, ouvre les Livraisons (touche H) et promène-toi dans l'arbre : les cases gris clair (apprises) se cochent toutes seules. Au dézoom maximum, deux écrans suffisent. Tu peux aussi cliquer une case : ça coche celles d'avant, et la décocher retire celles d'après. Fais glisser pour te déplacer, molette pour zoomer, survole une case pour voir son prix.</p>
     <div id="tree"></div>
   </section>
@@ -107,6 +107,6 @@
 </main>
 
 <script src="vendor/tesseract/tesseract.min.js"></script>
-<script type="module" src="js/app.js?v=20261221100716"></script>
+<script type="module" src="js/app.js?v=20261221100824"></script>
 </body>
 </html>

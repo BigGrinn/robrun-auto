@@ -1,9 +1,9 @@
 // Parcelle de terrain, plan de la maison, systèmes de sécurité et salle de culture,
 // présentés comme dans le jeu : des emplacements à cliquer, remplis avec l'icône de l'objet
 // sur la couleur de son niveau.
-import { BASE, NODES } from './data.js?v=20261221100716';
-import { CARGO } from './cargo.js?v=20261221100716';
-import { BASE_BY_ID, HOUSES, FENCES, ASSET_RATE, FULL_VALUE, CARGO_IDS } from './calc.js?v=20261221100716';
+import { BASE, NODES } from './data.js?v=20261221100824';
+import { CARGO } from './cargo.js?v=20261221100824';
+import { BASE_BY_ID, HOUSES, FENCES, ASSET_RATE, FULL_VALUE, CARGO_IDS } from './calc.js?v=20261221100824';
 
 const ROMAN = ['0', 'I', 'II', 'III', 'IV'];
 const money = (n) => (Math.round(n || 0)).toLocaleString('fr-FR').replace(/\u202f|\u00a0/g, ' ') + ' $';
@@ -323,6 +323,7 @@ const block = (st, kind, label, start, n) => n ? `<p class="pl-sub">${label || S
     <div class="sl-grid${COMPACT.has(kind) ? ' compact' : ''}">${Array.from({ length: n }, (_, i) => slot(kind, start + i, st.slots[kind][start + i])).join('')}</div>` : '';
 // meuble, conteneurs et rayonnages d'une structure (k = sa place sur la parcelle)
 const structPlan = (st, k) => Object.keys(PER_STRUCT).map((kind) => block(st, kind, null, k * PER_STRUCT[kind], STRUCT_PLAN[st.slots.struct[k]]?.[kind] || 0)).join('');
+const growK = (st, r) => st.slots.struct.slice(0, STRUCT_SLOTS).map((id, k) => (id === 'grow_room' ? k : -1)).filter((k) => k >= 0)[r];
 const growTables = (st, room) => `<p class="pl-sub">Tables de culture</p><div class="gt-list">${Array.from({ length: PER_ROOM.gtable }, (_, k) => growTable(st, room * PER_ROOM.gtable + k, k + 1)).join('')}</div>`;
 const OPEN_KEY = 'rrauto:open-panels';
 const openPanels = new Set((() => { try { return JSON.parse(localStorage.getItem(OPEN_KEY)) || []; } catch { return []; } })());
@@ -330,10 +331,30 @@ export function togglePanel(key) {
   if (openPanels.has(key)) openPanels.delete(key); else openPanels.add(key);
   try { localStorage.setItem(OPEN_KEY, JSON.stringify([...openPanels])); } catch { /* stockage indisponible */ }
 }
-const panel = (title, body, note) => {
+const TRASH = '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path fill="currentColor" d="M9 3h6l1 2h4v2H4V5h4l1-2zm-3 6h12l-1 12H7L6 9zm4 2v8h2v-8h-2zm4 0v8h-2v-8h2z"/></svg>';
+// vider un panneau : clé → emplacements à effacer
+export function clearPanel(st, key) {
+  const [what, a, b] = key.split(':'), k = +a;
+  const wipe = (kind, start = 0, n = Infinity) => { const arr = st.slots[kind]; for (let i = start; i < Math.min(arr.length, start + n); i++) arr[i] = null; };
+  if (what === 'parcel') { st.house = null; st.fence = null; wipe('struct'); }
+  else if (what === 'plan') ['furn', 'cont', 'rack'].forEach((x) => wipe(x));
+  else if (what === 'racks') wipe('rcargo');
+  else if (what === 'car') ['car', 'ctune', 'crow', 'ccargo'].forEach((x) => wipe(x));
+  else if (what === 'house') ['hfuse', 'hmod'].forEach((x) => wipe(x));
+  else if (what === 'fence') ['ffuse', 'fmod', 'fwire'].forEach((x) => wipe(x));
+  else if (what === 'ssec') { wipe('sfuse', k * SFUSE_BLOCK, SFUSE_BLOCK); wipe('smod', k * SMOD_BLOCK, SMOD_BLOCK); }
+  else if (what === 'lab' || what === 'grow') {
+    for (const m of LAB) { wipe(m.kind, k, 1); wipe(m.upg, k * m.types.length, m.types.length); }
+    for (const x of Object.keys(PER_STRUCT)) wipe(x, k * PER_STRUCT[x], PER_STRUCT[x]);
+    if (what === 'grow') { const r = +b; wipe('gtable', r * PER_ROOM.gtable, PER_ROOM.gtable); wipe('gupg', r * PER_ROOM.gupg, PER_ROOM.gupg); wipe('gbush', r * PER_ROOM.gbush, PER_ROOM.gbush); }
+  }
+  for (const arr of Object.values(st.slots)) while (arr.length && !arr[arr.length - 1]) arr.pop();
+}
+const panel = (title, body, note, clear) => {
   const text = title.replace(/<[^>]+>/g, ''), key = /^Système de sécurité/.test(text) ? text : text.replace(/\s*\[.*\]$/, '');
   const open = openPanels.has(key) || openPanels.has('*');
   return `<div class="plan${open ? '' : ' collapsed'}"><div class="pl-head"><h3 class="pl-title">${title}</h3>
+    ${clear ? `<button type="button" class="trash" data-clear="${clear}" title="Vider ce panneau" aria-label="Vider ce panneau">${TRASH}</button>` : ''}
     <button type="button" class="pl-tog" data-pl="${esc(key)}" aria-expanded="${open}">${open ? 'Réduire ▴' : 'Tout afficher ▾'}</button></div>
     <p class="pl-sum"></p>${body}${note ? `<p class="pl-empty">${note}</p>` : ''}</div>`;
 };
@@ -359,45 +380,45 @@ export function renderHouse(st) {
   const house = st.house ? BASE_BY_ID.get(st.house) : null, fence = st.fence ? BASE_BY_ID.get(st.fence) : null;
   const out = [];
   out.push(panel('Parcelle de terrain', `<p class="pl-sub">Structures de base</p>
-    <div class="sl-grid">${slot('house', 0, st.house)}${slot('fence', 0, st.fence)}</div>${section(st, 'struct')}`));
+    <div class="sl-grid">${slot('house', 0, st.house)}${slot('fence', 0, st.fence)}</div>${section(st, 'struct')}`, '', 'parcel'));
   if (house) {
     const g = '';
-    out.push(panel(`Plan de la maison [${esc(house.fr)}]`, section(st, 'furn') + section(st, 'cont') + section(st, 'rack'), g));
+    out.push(panel(`Plan de la maison [${esc(house.fr)}]`, section(st, 'furn') + section(st, 'cont') + section(st, 'rack'), g, 'plan'));
     const racks = allRacks(st);
     if (racks.length) {
       out.push(panel('Contenu des rayonnages', racks.map(({ id, j, where }) => block(st, 'rcargo',
         `${esc(BASE_BY_ID.get(id).fr)}${racks.some((r) => r.where !== where) ? ' (' + where + ')' : ''} <small>(${RACK_CAP[id]} places · ${money(st.slots.rcargo.slice(j * RACK_BLOCK, j * RACK_BLOCK + RACK_CAP[id]).reduce((a, x) => a + (x ? BASE_BY_ID.get(x)?.p || 0 : 0), 0))})</small>`,
-        j * RACK_BLOCK, RACK_CAP[id])).join(''), 'Les cargaisons comptent à 100 % de leur valeur.'));
+        j * RACK_BLOCK, RACK_CAP[id])).join(''), 'Les cargaisons comptent à 100 % de leur valeur.', 'racks'));
     }
     const car = st.slots.car[0] ? BASE_BY_ID.get(st.slots.car[0]) : null;
     out.push(panel(`Véhicule${car ? ` [${esc(car.fr)}]` : ''}`, `<p class="pl-sub">Voiture</p><div class="sl-grid">${slot('car', 0, st.slots.car[0])}</div>`
       + (car ? `<p class="pl-sub">Améliorations <small>(une de chaque type)</small></p><div class="sl-grid">${TUNE_TYPES.map((_, k) => TUNE_MULTI.has(k) ? '' : slot('ctune', k, st.slots.ctune[k])).join('')}</div>`
         + section(st, 'crow', `Sacs de coffre <small>(${capacity(st, 'crow')} place${capacity(st, 'crow') > 1 ? 's' : ''})</small>`)
         + (capacity(st, 'ccargo') ? section(st, 'ccargo', `Porte-bagages <small>(${capacity(st, 'ccargo')} place${capacity(st, 'ccargo') > 1 ? 's' : ''})</small>`) : '<p class="pl-sub">Porte-bagages <small>(pas de place sur cette voiture)</small></p>') : ''),
-      car ? '' : 'Clique sur la place pour garer ta voiture, puis choisis ses améliorations.'));
-    out.push(panel(`Système de sécurité [${esc(house.fr)}]`, section(st, 'hfuse') + section(st, 'hmod'), g));
+      car ? '' : 'Clique sur la place pour garer ta voiture, puis choisis ses améliorations.', 'car'));
+    out.push(panel(`Système de sécurité [${esc(house.fr)}]`, section(st, 'hfuse') + section(st, 'hmod'), g, 'house'));
   } else out.push(panel('Plan de la maison', '', 'Choisis d\'abord ta maison dans la parcelle.'));
   if (fence) {
     out.push(panel(`Système de sécurité [${esc(fence.fr)}]`, section(st, 'ffuse') + section(st, 'fmod') + section(st, 'fwire'),
-      FENCE_SLOTS[st.fence]?.none ? 'Cette clôture n\'a pas de système de sécurité : pas de fusibles, d\'alarmes ni de barbelé.' : ''));
+      FENCE_SLOTS[st.fence]?.none ? 'Cette clôture n\'a pas de système de sécurité : pas de fusibles, d\'alarmes ni de barbelé.' : '', 'fence'));
   }
   const labs = st.slots.struct.slice(0, STRUCT_SLOTS).map((id, k) => (id === 'chem_lab' ? k : -1)).filter((k) => k >= 0);
   labs.forEach((k, j) => {
     out.push(panel('Laboratoire de chimie' + (labs.length > 1 ? ' ' + (j + 1) : ''), LAB.map((m) => {
       const n = m.types.length, has = st.slots[m.kind][k];
       return block(st, m.kind, m.label, k, 1) + (has ? block(st, m.upg, SLOT_CATS[m.upg].label, k * n, n) : '');
-    }).join('') + structPlan(st, k), 'Les améliorations apparaissent une fois le meuble posé.'));
+    }).join('') + structPlan(st, k), 'Les améliorations apparaissent une fois le meuble posé.', 'lab:' + k));
   });
   st.slots.struct.slice(0, STRUCT_SLOTS).forEach((id, k) => {
     if (!STRUCT_FUSES[id]) return;
     out.push(panel(`Système de sécurité [${esc(BASE_BY_ID.get(id).fr)}]`,
-      block(st, 'sfuse', null, k * SFUSE_BLOCK, STRUCT_FUSES[id]) + block(st, 'smod', null, k * SMOD_BLOCK, SMOD_BLOCK)));
+      block(st, 'sfuse', null, k * SFUSE_BLOCK, STRUCT_FUSES[id]) + block(st, 'smod', null, k * SMOD_BLOCK, SMOD_BLOCK), '', 'ssec:' + k));
   });
   const rooms = growRooms(st);
   for (let r = 0; r < rooms; r++) {
     out.push(panel('Salle de culture' + (rooms > 1 ? ' ' + (r + 1) : ''),
-      growTables(st, r) + structPlan(st, st.slots.struct.slice(0, STRUCT_SLOTS).map((id, k) => (id === 'grow_room' ? k : -1)).filter((k) => k >= 0)[r]),
-      `${PER_ROOM.gtable} tables au plus. Ouvre une table (▾) pour choisir ses améliorations et ses ${TBL_BUSH} buissons.`));
+      growTables(st, r) + structPlan(st, growK(st, r)),
+      `${PER_ROOM.gtable} tables au plus. Ouvre une table (▾) pour choisir ses améliorations et ses ${TBL_BUSH} buissons.`, `grow:${growK(st, r)}:${r}`));
   }
   const el = document.getElementById('plans');
   el.innerHTML = out.join('');
