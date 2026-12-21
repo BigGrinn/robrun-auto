@@ -1,3 +1,8 @@
+/* Police Inter (SIL Open Font License, assets/fonts/Inter-LICENSE.txt) */
+@font-face { font-family: "Inter"; font-style: normal; font-weight: 100 900; font-display: swap; src: url(../assets/fonts/inter-latin-wght-normal.woff2) format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Inter"; font-style: normal; font-weight: 100 900; font-display: swap; src: url(../assets/fonts/inter-latin-ext-wght-normal.woff2) format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
 :root {
   --bg: #17191c; --panel: #212429; --panel2: #2a2e34; --line: #373c43;
   --text: #ecebe6; --muted: #9aa0a8; --lime: #c6f135; --lime-ink: #1a1d10;
@@ -5,12 +10,12 @@
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 "Inter", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
 .wrap { max-width: 1200px; margin: 0 auto; padding: 0 18px; }
-h2, h3, .brand strong { font-family: "Oswald", "Bebas Neue", "Arial Narrow", "Roboto Condensed", Impact, sans-serif; font-style: italic; letter-spacing: .01em; }
-h2 { font-size: 22px; margin: 0 0 12px; text-transform: uppercase; }
-h2 small { font: 400 13px/1 system-ui, sans-serif; color: var(--muted); text-transform: none; margin-left: 6px; font-style: normal; }
-h3 { margin: 0 0 8px; font-size: 17px; text-transform: uppercase; }
+h2, h3, .brand strong { font-family: "Inter", system-ui, sans-serif; font-weight: 700; letter-spacing: -.01em; }
+h2 { font-size: 20px; margin: 0 0 12px; }
+h2 small { font: 400 13px/1.3 "Inter", system-ui, sans-serif; color: var(--muted); text-transform: none; margin-left: 6px; font-style: normal; }
+h3 { margin: 0 0 8px; font-size: 17px; }
 .muted { color: var(--muted); } .small { font-size: 13px; }
 
 .top { border-bottom: 1px solid var(--line); }
@@ -51,7 +56,7 @@ main { padding: 18px 0 50px; display: grid; gap: 16px; }
 input[type=text], select { width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; font: inherit; font-variant-numeric: tabular-nums; }
 .check { display: flex; gap: 8px; align-items: center; margin-top: 12px; }
 .sum { margin: 12px 0 0; padding-top: 10px; border-top: 1px solid var(--line); }
-.sum-inline { font: 400 14px system-ui, sans-serif; float: right; text-transform: none; font-style: normal; }
+.sum-inline { font: 400 14px "Inter", system-ui, sans-serif; float: right; text-transform: none; font-style: normal; }
 .rows { width: 100%; border-collapse: collapse; }
 .rows td { padding: 6px 4px; border-bottom: 1px solid var(--line); }
 .rows .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -82,7 +87,7 @@ input[type=text], select { width: 100%; background: var(--bg); color: var(--text
 .tv-card { position: absolute; object-fit: fill; box-shadow: 0 3px 10px rgba(0,0,0,.45); pointer-events: none; }
 .tv-card.lenny { box-shadow: 0 5px 16px rgba(0,0,0,.5); }
 .tn { position: absolute; width: 50.6px; height: 50.6px; padding: 0; margin: 0; border: 1.6px solid #232323; border-radius: 1px; background: #2c2c2c; cursor: pointer; display: block; box-shadow: 0 1px 3px rgba(0,0,0,.4); }
-.tn .ic { position: absolute; left: 1.7px; top: 1.7px; width: 46px; height: 46px; background: url(../assets/icons.webp?v=20261221103446) no-repeat; background-size: 736px auto; }
+.tn .ic { position: absolute; left: 1.7px; top: 1.7px; width: 46px; height: 46px; background: url(../assets/icons.webp?v=20261221103724) no-repeat; background-size: 736px auto; }
 .tn .rn { position: absolute; left: 3px; top: 1px; font: 700 8px/1 "Arial Narrow", Arial, sans-serif; color: #eeeeea; letter-spacing: -.5px; text-shadow: 0 0 2px #000; pointer-events: none; }
 .tn .q { display: none; position: absolute; inset: 0; align-items: center; justify-content: center; font: 700 26px/1 Arial, sans-serif; color: #d8d6d0; }
 .tn.learned { background: #a9a7a1; border-color: #cfcdc7; }
@@ -126,7 +131,7 @@ input[type=text], select { width: 100%; background: var(--bg); color: var(--text
 .sl { position: relative; width: 84px; height: 84px; padding: 0; border: 0; border-radius: 3px; background: #2b2b2b; cursor: pointer; display: block; overflow: hidden; box-shadow: 0 2px 6px rgba(0,0,0,.35); font: inherit; color: inherit; }
 .sl:hover, .sl:focus-visible { outline: 2px solid var(--lime); outline-offset: 1px; }
 .sl.t0 { background: #4b4b4b; } .sl.t1 { background: #3e5a2f; } .sl.t2 { background: #5b3d6c; } .sl.t3 { background: #7a6421; }
-.sl-ic { position: absolute; left: 6px; top: 4px; width: 72px; height: 72px; background: url(../assets/icons.webp?v=20261221103446) no-repeat; background-size: 1152px auto; background-position: calc(var(--c) * -72px) calc(var(--r) * -72px); }
+.sl-ic { position: absolute; left: 6px; top: 4px; width: 72px; height: 72px; background: url(../assets/icons.webp?v=20261221103724) no-repeat; background-size: 1152px auto; background-position: calc(var(--c) * -72px) calc(var(--r) * -72px); }
 .sl-txt { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font: 700 22px/1 "Arial Narrow", Arial, sans-serif; color: #eee; }
 .sl-rn { position: absolute; left: 4px; top: 2px; font: 700 10px/1 Arial, sans-serif; color: #fff; text-shadow: 0 0 2px #000; }
 .sl-name { position: absolute; left: 0; right: 0; bottom: 0; padding: 2px 3px; font-size: 10px; line-height: 1.15; color: #fff; background: rgba(0,0,0,.55); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; }
@@ -134,7 +139,7 @@ input[type=text], select { width: 100%; background: var(--bg); color: var(--text
 .sl.empty .sl-box::after { content: '+'; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font: 700 22px/1 Arial, sans-serif; color: #6c6c6c; transform: skewY(8deg); }
 .sl.empty .sl-lbl { position: absolute; left: 0; right: 0; bottom: 5px; font-size: 10px; color: #8a8a8a; text-align: center; }
 h3.others { margin-top: 6px; font-size: 16px; }
-h3.others small { font: 400 12px/1 system-ui, sans-serif; text-transform: none; font-style: normal; }
+h3.others small { font: 400 12px/1 "Inter", system-ui, sans-serif; text-transform: none; font-style: normal; }
 
 dialog.picker { width: min(560px, 94vw); max-height: 86vh; padding: 0; border: 1px solid #1d3d5e; border-radius: 8px; color: var(--text); overflow: auto;
   background: linear-gradient(rgba(255,255,255,.05) 1px, transparent 1px) 0 0 / 22px 22px, linear-gradient(90deg, rgba(255,255,255,.05) 1px, transparent 1px) 0 0 / 22px 22px, #1d4570; }
@@ -158,7 +163,7 @@ dialog.picker::backdrop { background: rgba(0,0,0,.6); }
 .sl-grid.compact .sl.empty .sl-box::after { font-size: 16px; }
 .sl-grid.compact .sl-lbl { bottom: 3px; font-size: 9px; }
 .sl-grid.compact .sl-name { font-size: 9px; }
-.sl-ic.base { background-image: url(../assets/base.webp?v=20261221103446); }
+.sl-ic.base { background-image: url(../assets/base.webp?v=20261221103724); }
 .sl-ic { background-color: transparent; }
 .pk-group { margin: 6px 14px 0; font-weight: 700; font-size: 13px; color: #c9d6e4; text-transform: uppercase; letter-spacing: .03em; }
 .it-main { display: inline-flex; align-items: center; gap: 10px; }
@@ -213,7 +218,7 @@ dialog.picker::backdrop { background: rgba(0,0,0,.6); }
 .ct-price { text-align: right; color: #a9bdd2; font-size: 12px; }
 
 /* cargaisons (assets/cargo.webp, robrun.info) et rareté exotique */
-.sl-ic.cargo { background-image: url(../assets/cargo.webp?v=20261221103446); }
+.sl-ic.cargo { background-image: url(../assets/cargo.webp?v=20261221103724); }
 .sl.t4 { background: #7a2a2a; }
 
 /* tables de culture vides : une ligne compacte */
@@ -257,7 +262,7 @@ h2 .trash { margin-left: 6px; width: 26px; height: 26px; }
 /* fond de page : illustration du jeu, floutée et assombrie pour garder le texte lisible */
 body { background: #0f1114; }
 body::before { content: ""; position: fixed; inset: -24px; z-index: -1; pointer-events: none;
-  background: linear-gradient(rgba(12, 14, 18, .45), rgba(12, 14, 18, .6)), url(../assets/bg.webp?v=20261221103446) center / cover no-repeat;
+  background: linear-gradient(rgba(12, 14, 18, .45), rgba(12, 14, 18, .6)), url(../assets/bg.webp?v=20261221103724) center / cover no-repeat;
   filter: blur(4px); }
 .card { background: rgba(33, 36, 41, .9); }
 .brand { text-shadow: 0 1px 6px rgba(0, 0, 0, .8); } .brand span { color: #d5dbe2; }

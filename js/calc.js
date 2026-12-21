@@ -3,9 +3,9 @@
 // Argent, recherches, buissons, cargaisons et titres de terrain : 100 %. Biens achetés : 40 % du prix d'achat.
 // (jugement du tribunal en jeu : « Propriété des terres » = prix du titre de parcelle, sans réduction)
 // Plafond : 40 ans par État (+10 ans si la dette de Lenny est payée), 1 200 ans par personnage.
-import { NODES, BASE } from './data.js?v=20261221103446';
-import { CARGO } from './cargo.js?v=20261221103446';
-import { slotItems } from './houseview.js?v=20261221103446';
+import { NODES, BASE } from './data.js?v=20261221103724';
+import { CARGO } from './cargo.js?v=20261221103724';
+import { slotItems } from './houseview.js?v=20261221103724';
 
 export const YEAR_COST = 500000, STATE_CAP = 40, LENNY_YEARS = 10, LIFETIME_CAP = 1200, ASSET_RATE = 0.4;
 export const BASE_BY_ID = new Map(BASE.map((b) => [b.id, b]));
