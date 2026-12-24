@@ -1,9 +1,9 @@
 // Parcelle de terrain, plan de la maison, systèmes de sécurité et salle de culture,
 // présentés comme dans le jeu : des emplacements à cliquer, remplis avec l'icône de l'objet
 // sur la couleur de son niveau.
-import { BASE, NODES } from './data.js?v=20261224232624';
-import { CARGO } from './cargo.js?v=20261224232624';
-import { BASE_BY_ID, HOUSES, FENCES, ASSET_RATE, FULL_VALUE, CARGO_IDS } from './calc.js?v=20261224232624';
+import { BASE, NODES } from './data.js?v=20261224233239';
+import { CARGO } from './cargo.js?v=20261224233239';
+import { BASE_BY_ID, HOUSES, FENCES, ASSET_RATE, FULL_VALUE, CARGO_IDS } from './calc.js?v=20261224233239';
 
 const ROMAN = ['0', 'I', 'II', 'III', 'IV'];
 const money = (n) => (Math.round(n || 0)).toLocaleString('fr-FR').replace(/\u202f|\u00a0/g, ' ') + ' $';
@@ -52,6 +52,7 @@ export const SLOT_CATS = {
   ltupg: { label: 'Amélioration de la table', empty: 'Amélioration', accepts: (b) => b.id === 'lab_scales', manual: true },
   lfurn: { label: 'Mobilier', empty: 'Premiers secours', accepts: (b) => b.id === 'first_aid', manual: true },
   lrack: { label: 'Rayonnages', empty: 'Rayonnage', accepts: (b) => /^(rack|cage)_/.test(b.id), manual: true },
+  lcargo: { label: 'Cargaisons', empty: 'Cargaison', accepts: (b) => CARGO_IDS.has(b.id), manual: true },
   fupg: { label: 'Améliorations', empty: 'Amélioration', accepts: (b) => FUPG_ALL.has(b.id), manual: true },
   xcont: { label: 'Conteneurs', empty: 'Conteneur', accepts: (b) => /^(safe|stand)_/.test(b.id), manual: true },
   rcargo: { label: 'Contenu', empty: 'Vide', accepts: (b) => CARGO_IDS.has(b.id), manual: true },
@@ -92,7 +93,7 @@ export const RACK_SLOTS = RACK_BLOCK;
 // et de n × CAR_BLOCK (sacs de coffre, porte-bagages)
 export const MAX_CARS = 8, CAR_BLOCK = 3;
 // améliorations du mobilier : un bloc de 3 places par meuble de la maison (places 0 à 3), puis le bureau de blanchiment (bloc 4)
-const FUPG_BLOCK = 3, FUPG_BUREAU = 4;
+const FUPG_BLOCK = 3, FUPG_BUREAU = 4, LCARGO_MAX = 40;
 const FUPG_TYPE = {
   locksmith: { fr: 'Outils de serrurerie', ids: ['locksmith'] }, cargo_saw: { fr: 'Scie à cargaison', ids: ['cargo_saw'] }, vise: { fr: 'Étau d\'établi', ids: ['vise'] },
   printer: { fr: 'Imprimante d\'étiquettes', ids: ['printer_1', 'printer_3'] }, toolbox: { fr: 'Caisse à outils', ids: ['toolbox_2', 'toolbox_3'] },
@@ -175,6 +176,7 @@ export function capacity(st, kind, maxCap = false) {
   if (kind === 'sfuse') return STRUCT_SLOTS * SFUSE_BLOCK;
   if (kind === 'smod') return STRUCT_SLOTS * SMOD_BLOCK;
   if (kind === 'car') return MAX_CARS;
+  if (kind === 'lcargo') return LCARGO_MAX;
   if (kind === 'fupg') return (FUPG_BUREAU + 1) * FUPG_BLOCK;
   if (kind === 'ctune') return MAX_CARS * TUNE_TYPES.length;
   if (LAB_FURN[kind]) return STRUCT_SLOTS;
@@ -428,6 +430,7 @@ export function clearPanel(st, key) {
   if (what === 'parcel') { st.house = null; st.fence = null; wipe('struct'); }
   else if (what === 'plan') ['furn', 'cont', 'rack'].forEach((x) => wipe(x));
   else if (what === 'fupg') wipe('fupg');
+  else if (what === 'lcargo') wipe('lcargo');
   else if (what === 'security') ['hfuse', 'hmod', 'ffuse', 'fmod', 'fwire', 'sfuse', 'smod'].forEach((x) => wipe(x));
   else if (what === 'racks') wipe('rcargo');
   else if (what === 'house') ['hfuse', 'hmod'].forEach((x) => wipe(x));
@@ -479,6 +482,9 @@ export function renderHouse(st) {
     <div class="sl-grid">${slot('house', 0, st.house)}${slot('fence', 0, st.fence)}</div>${section(st, 'struct')}`, '', 'parcel'));
   out.push(securityPanel(st, house, fence));
   if (house) out.push(furnUpgradesPanel(st));
+  // cargaisons posées ailleurs que dans un rayonnage (au sol, dans un établi…) : liste libre, une place vide de plus
+  const nl = Math.min(LCARGO_MAX, st.slots.lcargo.reduce((m, id, i) => (id ? i + 1 : m), 0) + 1);
+  out.push(panel('Autres cargaisons', block(st, 'lcargo', 'Cargaisons hors rayonnage', 0, nl), 'Comptées à 100 % de leur valeur. Celles des rayonnages se remplissent pendant le partage.', 'lcargo'));
   if (house) {
     const g = '';
     // plan de la maison (ou de la caravane) avec son système de sécurité
@@ -559,7 +565,7 @@ export const UPG_GROUPS = [
 export const isUpgrade = (b) => !!b && UPG_GROUPS.some(([, f]) => f(b));
 export function openPicker(kind, n, current) {
   const ALL = [...BASE_BY_ID.values()];
-  if (kind === 'rcargo' || kind === 'cargo') {
+  if (kind === 'rcargo' || kind === 'cargo' || kind === 'lcargo') {
     const by = (t) => CARGO.map((c) => ({ ...BASE_BY_ID.get(c.id), fr: c.fr, t: c.t })).filter((b) => b.t === t).sort((a, b) => b.p - a.p || a.fr.localeCompare(b.fr));
     return showPicker(kind, n, current, kind === 'cargo' ? 'Ajouter une cargaison' : 'Cargaison', [['Exotique', by(4)], ['Légendaire', by(3)], ['Épique', by(2)], ['Peu commun', by(1)]]);
   }

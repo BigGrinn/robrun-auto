@@ -1,0 +1,17 @@
+import { createRequire } from 'module';
+const { chromium } = createRequire(process.env.GROOT + '/')('playwright');
+const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1300, height: 1000 } });
+p.on('pageerror', (e) => console.log('ERR', e.message));
+await p.addInitScript(() => localStorage.setItem('rrauto:open-panels', '["*"]'));
+await p.goto('http://localhost:8765/');
+await p.evaluate(() => localStorage.setItem('rrauto:v1', JSON.stringify({ house: 'trailer', research: [], items: { hard_crystal_2: 2, plot_1: 1 }, containers: [], growV: 2, slots: {} })));
+await p.reload();
+console.log('bouton cargaison dans Biens :', !!(await p.$('#addCargo')), '| compté', await p.textContent('#counted'));
+console.log(await p.evaluate(() => { const o = JSON.parse(localStorage.getItem('rrauto:v1')); return 'biens ' + JSON.stringify(o.items) + ' · autres cargaisons ' + JSON.stringify(o.slots.lcargo); }));
+const slots = () => p.$$eval('.plan [data-slot="lcargo"]', (l) => l.length);
+console.log('places :', await slots());
+await p.click('.plan [data-slot="lcargo"][data-n="2"]');
+console.log('fenêtre :', await p.textContent('.picker h3'), await p.$$eval('.picker [data-pick]', (l) => l.length), 'choix');
+await p.click('.picker [data-pick="collection_reward_cargo_14"]');
+console.log('après ajout : places', await slots(), '| compté', await p.textContent('#counted'));
+await b.close();
