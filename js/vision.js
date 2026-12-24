@@ -466,10 +466,10 @@ export function cellPixels(img, x0, y0, size = 119) {
   return out;
 }
 // tpl : [{ w, h, data }] (une image RGBA par taille de PLACE_SCALES, largeur = taille × 48)
-export function placedDistance(cell, tpl) {
+export function placedDistance(cell, tpl, dyMin = -3, dyMax = 3) {
   let best = Infinity;
   for (const t of tpl) {
-    for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) {
+    for (let dy = dyMin; dy <= dyMax; dy++) for (let dx = -3; dx <= 3; dx++) {
       const ox = ((PS - t.w) >> 1) + dx, oy = ((PS - t.h) >> 1) + dy;
       if (ox < 0 || oy < 0 || ox + t.w > PS || oy + t.h > PS) continue;
       let s = 0, n = 0;

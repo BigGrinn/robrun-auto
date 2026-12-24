@@ -1,10 +1,10 @@
 // Reconnaît l'écran affiché dans le jeu et en extrait les informations utiles.
-import { ZONES, toPx, slotBox, slotTier, looksLikeTree, findNodes, fitTree, cellState, cellIcon, sheetIcons, iconDistance, setTransform, panelTransform, modelTransform, recordBoxes, takeBoxes, cellPixels, placedDistance, PLACE_SCALES } from './vision.js?v=20261224220558';
-import { read, parseNumber, norm } from './ocr.js?v=20261224220558';
-import { BASE, NODES } from './data.js?v=20261224220558';
-import { HOUSES, houseByTier, fenceByTier } from './calc.js?v=20261224220558';
-import { CARGO } from './cargo.js?v=20261224220558';
-import { RACK_CAP, CAR_SLOTS, HOUSE_SLOTS } from './houseview.js?v=20261224220558';
+import { ZONES, toPx, slotBox, slotTier, looksLikeTree, findNodes, fitTree, cellState, cellIcon, sheetIcons, iconDistance, setTransform, panelTransform, modelTransform, recordBoxes, takeBoxes, cellPixels, placedDistance, PLACE_SCALES } from './vision.js?v=20261224230554';
+import { read, parseNumber, norm } from './ocr.js?v=20261224230554';
+import { BASE, NODES } from './data.js?v=20261224230554';
+import { HOUSES, houseByTier, fenceByTier } from './calc.js?v=20261224230554';
+import { CARGO } from './cargo.js?v=20261224230554';
+import { RACK_CAP, CAR_SLOTS, HOUSE_SLOTS } from './houseview.js?v=20261224230554';
 
 // ---------- cases d'inventaire ----------
 const CELL_X = [371, 495, 619];
@@ -25,6 +25,13 @@ async function readCargo(img, x, y, only = null) {
   const s = cellState(img, x, y);
   if (s.state === 'empty') return null;
   if (s.state !== 'filled') return '~';
+  // 1) comparaison fine : l'icône glissée sur la case (dans le haut de la case, au-dessus du bouton « Prendre »)
+  const placed = (cargoPlaced ||= await loadPlaced('../assets/cargo.webp', CARGO.length, CARGO_SCALES)), cell = cellPixels(img, x, y);
+  const fine = CARGO.map((c, i) => [c, i]).filter(([c]) => c.t === s.tier && (!only || only(c)))
+    .map(([c, i]) => [placedDistance(cell, placed[i], -14, 2), c.id]).sort((a, b) => a[0] - b[0]);
+  if (globalThis.DEBUG_OCR) console.log('cargaison fine', x, y, fine.slice(0, 2).map((e) => e[1] + ' ' + e[0].toFixed(1)).join(' · '));
+  if (fine.length && fine[0][0] < 70 && (fine.length === 1 || fine[1][0] - fine[0][0] >= 15)) return fine[0][1];
+  // 2) sinon (buissons au feuillage fin) : comparaison d'ensemble, et les fleurs jaunes pour savoir s'il est mûr
   const refs = await cargoIcons(), sig = cellIcon(img, x, y);
   if (!sig) return '?';
   let best = '?', bd = Infinity, second = Infinity;
@@ -34,8 +41,11 @@ async function readCargo(img, x, y, only = null) {
     if (d < bd) { second = bd; bd = d; best = c.id; } else if (d < second) second = d;
   });
   if (globalThis.DEBUG_OCR) console.log('cargaison', x, y, s.tier, best, bd.toFixed(1), second.toFixed(1));
+  if (/^bush_/.test(best) && bd < 50) return readBush(img, x, y);
   return bd < 35 && second - bd >= 4 ? best : '?';
 }
+let cargoPlaced = null;
+const CARGO_SCALES = [0.62, 0.68, 0.74, 0.8, 0.86];
 // buisson : niveau = couleur de la case ; mûr = fleurs jaune vif dans le feuillage (absentes quand il pousse)
 function readBush(img, x, y) {
   const s = cellState(img, x, y);
@@ -152,15 +162,16 @@ async function loadPlaced(url, count, scales) {
   const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0);
   const all = x.getImageData(0, 0, c.width, c.height).data;
   return Array.from({ length: count }, (_, i) => {
-    // cadre de l'icône (pixels opaques) dans sa case de 96 px
+    // cadre de l'icône (pixels opaques) dans sa case de 96 px (planche de 16 colonnes)
+    const ox0 = (i % 16) * 96, oy0 = Math.floor(i / 16) * 96;
     let x0 = 96, y0 = 96, x1 = -1, y1 = -1;
-    for (let v = 0; v < 96; v++) for (let u = 0; u < 96; u++) if (all[(v * c.width + i * 96 + u) * 4 + 3] > 100) { x0 = Math.min(x0, u); x1 = Math.max(x1, u); y0 = Math.min(y0, v); y1 = Math.max(y1, v); }
+    for (let v = 0; v < 96; v++) for (let u = 0; u < 96; u++) if (all[((oy0 + v) * c.width + ox0 + u) * 4 + 3] > 100) { x0 = Math.min(x0, u); x1 = Math.max(x1, u); y0 = Math.min(y0, v); y1 = Math.max(y1, v); }
     return scales.map((f) => {
       const w = Math.round(48 * f), h = Math.round(w * (y1 - y0 + 1) / (x1 - x0 + 1));
       const t = document.createElement('canvas'); t.width = w; t.height = h;
       const tx = t.getContext('2d', { willReadFrequently: true });
       tx.imageSmoothingQuality = 'high';
-      tx.drawImage(im, i * 96 + x0, y0, x1 - x0 + 1, y1 - y0 + 1, 0, 0, w, h);
+      tx.drawImage(im, ox0 + x0, oy0 + y0, x1 - x0 + 1, y1 - y0 + 1, 0, 0, w, h);
       return { w, h, data: tx.getImageData(0, 0, w, h).data };
     });
   });
