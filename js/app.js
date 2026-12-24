@@ -1,10 +1,10 @@
-import { NODES, BASE, BRANCHES } from './data.js?v=20261224170412';
-import { compute, BASE_BY_ID, HOUSES, CARGO_IDS } from './calc.js?v=20261224170412';
+import { NODES, BASE, BRANCHES } from './data.js?v=20261224171114';
+import { compute, BASE_BY_ID, HOUSES, CARGO_IDS } from './calc.js?v=20261224171114';
 const HOUSE_OK = new Set(HOUSES.map((h) => h.id));
-import { analyze, resetCalibration, calibInfo } from './detect.js?v=20261224170412';
-import { initOcr } from './ocr.js?v=20261224170412';
-import { mountTree, updateTree } from './treeview.js?v=20261224170412';
-import { renderHouse, initPicker, openPicker, emptySlots, slotCat, placeDetected, icon, fixSlots, migrateGrow, toggleTable, toggleUpgrade, togglePanel, clearPanel, isUpgrade, FENCE_SLOTS, renderVehicles, clearCar, MAX_CARS, CAR_BLOCK, setTune, tuneType, TUNE_MULTI, CAR_SLOTS, TUNE_TYPES, allRacks, RACK_SLOTS, securityTargets, STRUCT_MAX } from './houseview.js?v=20261224170412';
+import { analyze, resetCalibration, calibInfo } from './detect.js?v=20261224171114';
+import { initOcr } from './ocr.js?v=20261224171114';
+import { mountTree, updateTree } from './treeview.js?v=20261224171114';
+import { renderHouse, initPicker, openPicker, emptySlots, slotCat, placeDetected, icon, fixSlots, migrateGrow, toggleTable, toggleUpgrade, togglePanel, clearPanel, isUpgrade, FENCE_SLOTS, renderVehicles, clearCar, MAX_CARS, CAR_BLOCK, setTune, tuneType, TUNE_MULTI, CAR_SLOTS, TUNE_TYPES, allRacks, RACK_SLOTS, securityTargets, STRUCT_MAX } from './houseview.js?v=20261224171114';
 
 const $ = (id) => document.getElementById(id);
 const KEY = 'rrauto:v1';
@@ -392,6 +392,8 @@ function apply(f) {
         let best = Math.max(...all.map(score)), top = all.filter((t) => score(t) === best);
         // même nombre de fusibles (caravane et salle de culture : 9) : le dernier bâtiment ouvert en jeu (moins de 5 min)
         if (top.length > 1 && lastPlace && Date.now() - lastPlace.at < 300000) { const m = top.filter((t) => t.id === lastPlace.id); if (m.length === 1) top = m; }
+        // toujours à égalité (aucun plan ouvert récemment) : la maison
+        if (top.length > 1 && top.some((t) => t.fk === 'hfuse')) top = top.filter((t) => t.fk === 'hfuse');
         if (top.length > 1) { warn(`Système de sécurité : ${top.map((t) => t.name).join(' et ')} ont ${n} fusibles, remplis-le à la main`); return false; }
         const t = top[0], k = setCells(st.slots[t.fk], t.fs, o.fuses) + setCells(st.slots[t.mk], t.ms, o.alarms);
         if (k) log(`Système de sécurité (${t.name}) mis à jour`);

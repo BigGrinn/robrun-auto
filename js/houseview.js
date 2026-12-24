@@ -1,9 +1,9 @@
 // Parcelle de terrain, plan de la maison, systèmes de sécurité et salle de culture,
 // présentés comme dans le jeu : des emplacements à cliquer, remplis avec l'icône de l'objet
 // sur la couleur de son niveau.
-import { BASE, NODES } from './data.js?v=20261224170412';
-import { CARGO } from './cargo.js?v=20261224170412';
-import { BASE_BY_ID, HOUSES, FENCES, ASSET_RATE, FULL_VALUE, CARGO_IDS } from './calc.js?v=20261224170412';
+import { BASE, NODES } from './data.js?v=20261224171114';
+import { CARGO } from './cargo.js?v=20261224171114';
+import { BASE_BY_ID, HOUSES, FENCES, ASSET_RATE, FULL_VALUE, CARGO_IDS } from './calc.js?v=20261224171114';
 
 const ROMAN = ['0', 'I', 'II', 'III', 'IV'];
 const money = (n) => (Math.round(n || 0)).toLocaleString('fr-FR').replace(/\u202f|\u00a0/g, ' ') + ' $';
@@ -381,7 +381,7 @@ export function clearPanel(st, key) {
   const [what, a, b] = key.split(':'), k = +a;
   const wipe = (kind, start = 0, n = Infinity) => { const arr = st.slots[kind]; for (let i = start; i < Math.min(arr.length, start + n); i++) arr[i] = null; };
   if (what === 'parcel') { st.house = null; st.fence = null; wipe('struct'); }
-  else if (what === 'plan') ['furn', 'cont', 'rack'].forEach((x) => wipe(x));
+  else if (what === 'plan') ['furn', 'cont', 'rack', 'hfuse', 'hmod'].forEach((x) => wipe(x));
   else if (what === 'racks') wipe('rcargo');
   else if (what === 'house') ['hfuse', 'hmod'].forEach((x) => wipe(x));
   else if (what === 'fence') ['ffuse', 'fmod', 'fwire'].forEach((x) => wipe(x));
@@ -427,14 +427,15 @@ export function renderHouse(st) {
     <div class="sl-grid">${slot('house', 0, st.house)}${slot('fence', 0, st.fence)}</div>${section(st, 'struct')}`, '', 'parcel'));
   if (house) {
     const g = '';
-    out.push(panel(`Plan de la maison [${esc(house.fr)}]`, section(st, 'furn') + section(st, 'cont') + section(st, 'rack'), g, 'plan'));
+    // plan de la maison (ou de la caravane) avec son système de sécurité
+    out.push(panel(`Plan de la maison [${esc(house.fr)}]`, section(st, 'furn') + section(st, 'cont') + section(st, 'rack')
+      + section(st, 'hfuse', `Système de sécurité <small>(${capacity(st, 'hfuse')} fusibles)</small>`) + section(st, 'hmod', 'Alarmes'), g, 'plan'));
     const racks = allRacks(st);
     if (racks.length) {
       out.push(panel('Contenu des rayonnages', racks.map(({ id, j, where }) => block(st, 'rcargo',
         `${esc(BASE_BY_ID.get(id).fr)}${racks.some((r) => r.where !== where) ? ' (' + where + ')' : ''} <small>(${RACK_CAP[id]} places · ${money(st.slots.rcargo.slice(j * RACK_BLOCK, j * RACK_BLOCK + RACK_CAP[id]).reduce((a, x) => a + (x ? BASE_BY_ID.get(x)?.p || 0 : 0), 0))})</small>`,
         j * RACK_BLOCK, RACK_CAP[id])).join(''), 'Les cargaisons comptent à 100 % de leur valeur.', 'racks'));
     }
-    out.push(panel(`Système de sécurité [${esc(house.fr)}]`, section(st, 'hfuse') + section(st, 'hmod'), g, 'house'));
   } else out.push(panel('Plan de la maison', '', 'Choisis d\'abord ta maison dans la parcelle.'));
   if (fence) {
     out.push(panel(`Système de sécurité [${esc(fence.fr)}]`, section(st, 'ffuse') + section(st, 'fmod') + section(st, 'fwire'),
