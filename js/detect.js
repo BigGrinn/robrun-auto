@@ -1,10 +1,10 @@
 // Reconnaît l'écran affiché dans le jeu et en extrait les informations utiles.
-import { ZONES, toPx, slotBox, slotTier, looksLikeTree, findNodes, fitTree, cellState, cellIcon, sheetIcons, iconDistance, setTransform, panelTransform, modelTransform, recordBoxes, takeBoxes, cellPixels, placedDistance, PLACE_SCALES } from './vision.js?v=20261224165819';
-import { read, parseNumber, norm } from './ocr.js?v=20261224165819';
-import { BASE, NODES } from './data.js?v=20261224165819';
-import { HOUSES, houseByTier, fenceByTier } from './calc.js?v=20261224165819';
-import { CARGO } from './cargo.js?v=20261224165819';
-import { RACK_CAP, CAR_SLOTS, HOUSE_SLOTS } from './houseview.js?v=20261224165819';
+import { ZONES, toPx, slotBox, slotTier, looksLikeTree, findNodes, fitTree, cellState, cellIcon, sheetIcons, iconDistance, setTransform, panelTransform, modelTransform, recordBoxes, takeBoxes, cellPixels, placedDistance, PLACE_SCALES } from './vision.js?v=20261224170412';
+import { read, parseNumber, norm } from './ocr.js?v=20261224170412';
+import { BASE, NODES } from './data.js?v=20261224170412';
+import { HOUSES, houseByTier, fenceByTier } from './calc.js?v=20261224170412';
+import { CARGO } from './cargo.js?v=20261224170412';
+import { RACK_CAP, CAR_SLOTS, HOUSE_SLOTS } from './houseview.js?v=20261224170412';
 
 // ---------- cases d'inventaire ----------
 const CELL_X = [371, 495, 619];
@@ -295,7 +295,9 @@ async function analyzePanel(frame, img, W, H, findings) {
     // table de culture : onglet des buissons (6 cases) ou « Accélération du processus » (3 améliorations)
     if (similarity(t.slice(0, 16), 'TABLE DE CULTURE') > 0.75) {
       const sub = norm((await read(frame, W, H, [368, 254, 620, 274], 'sub')).text);
-      if (similarity(sub.slice(0, 25), 'ACCELERATION DU PROCESSUS') > 0.7) {
+      // onglet des améliorations : sous-titre lu, ou forme de l'écran (rangée de 3 cases sous un sous-titre, rien en dessous)
+      const row2 = cellState(img, CELL_X[0], 382).state, up = cellState(img, CELL_X[0], 278).state;
+      if (similarity(sub.slice(0, 25), 'ACCELERATION DU PROCESSUS') > 0.7 || (row2 === 'hidden' && up !== 'hidden' && cellState(img, CELL_X[1], 402).state === 'hidden')) {
         // une amélioration de chaque : ventilateur (vert), pompe à eau (violet), lampe UV (jaune) ; la couleur suffit
         const BY_TIER = { 1: 'fan', 2: 'water_pump', 3: 'uv_lamp' }, upg = {}, places = ['uv_lamp', 'water_pump', 'fan'];
         CELL_X.forEach((x, i) => {

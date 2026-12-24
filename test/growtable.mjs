@@ -12,5 +12,5 @@ await p.evaluate(() => localStorage.setItem('rrauto:v1', JSON.stringify({ house:
 await p.reload();
 const st = () => p.evaluate(() => { const o = JSON.parse(localStorage.getItem('rrauto:v1')); return JSON.stringify({ gtable: o.slots.gtable, gbush: o.slots.gbush, gupg: o.slots.gupg }); });
 await p.evaluate(() => __show('test/caps/gt_bush.webp')); await p.click('#share');
-for (const f of ['gt_bush.webp', 'gt_upg.webp']) { await p.evaluate((f) => __show('test/caps/' + f), f); await p.waitForTimeout(3500); console.log(f, await st(), await p.textContent('#counted')); }
+for (const f of (process.env.SEQ || 'gt_bush.webp,gt_upg.webp').split(',')) { await p.evaluate((f) => __show('test/caps/' + f), f); await p.waitForTimeout(3500); console.log(f, await st(), await p.textContent('#counted'), '|', await p.textContent('#status')); }
 await b.close();

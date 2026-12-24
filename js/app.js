@@ -1,10 +1,10 @@
-import { NODES, BASE, BRANCHES } from './data.js?v=20261224165819';
-import { compute, BASE_BY_ID, HOUSES, CARGO_IDS } from './calc.js?v=20261224165819';
+import { NODES, BASE, BRANCHES } from './data.js?v=20261224170412';
+import { compute, BASE_BY_ID, HOUSES, CARGO_IDS } from './calc.js?v=20261224170412';
 const HOUSE_OK = new Set(HOUSES.map((h) => h.id));
-import { analyze, resetCalibration, calibInfo } from './detect.js?v=20261224165819';
-import { initOcr } from './ocr.js?v=20261224165819';
-import { mountTree, updateTree } from './treeview.js?v=20261224165819';
-import { renderHouse, initPicker, openPicker, emptySlots, slotCat, placeDetected, icon, fixSlots, migrateGrow, toggleTable, toggleUpgrade, togglePanel, clearPanel, isUpgrade, FENCE_SLOTS, renderVehicles, clearCar, MAX_CARS, CAR_BLOCK, setTune, tuneType, TUNE_MULTI, CAR_SLOTS, TUNE_TYPES, allRacks, RACK_SLOTS, securityTargets, STRUCT_MAX } from './houseview.js?v=20261224165819';
+import { analyze, resetCalibration, calibInfo } from './detect.js?v=20261224170412';
+import { initOcr } from './ocr.js?v=20261224170412';
+import { mountTree, updateTree } from './treeview.js?v=20261224170412';
+import { renderHouse, initPicker, openPicker, emptySlots, slotCat, placeDetected, icon, fixSlots, migrateGrow, toggleTable, toggleUpgrade, togglePanel, clearPanel, isUpgrade, FENCE_SLOTS, renderVehicles, clearCar, MAX_CARS, CAR_BLOCK, setTune, tuneType, TUNE_MULTI, CAR_SLOTS, TUNE_TYPES, allRacks, RACK_SLOTS, securityTargets, STRUCT_MAX } from './houseview.js?v=20261224170412';
 
 const $ = (id) => document.getElementById(id);
 const KEY = 'rrauto:v1';
@@ -209,7 +209,7 @@ async function toggleShare() {
   showCalib(calibInfo(v.videoWidth, v.videoHeight));
   setStatus('Chargement de la lecture de texte…', true);
   await initOcr();
-  setStatus('Partage en cours : ouvre tes coffres, ta maison, ta parcelle… pour calculer tes années', true);
+  setStatus(SHARE_MSG, true);
   timer = true; loop();
 }
 
@@ -486,8 +486,17 @@ function setCells(arr, start, cells) {
   return n;
 }
 let lastWarn = '';
+const SHARE_MSG = 'Partage en cours : ouvre tes coffres, ta maison, ta parcelle… pour calculer tes années';
 let lastPlace = null; // dernier plan ouvert en jeu (maison ou structure) : départage deux systèmes de sécurité semblables
-function warn(msg) { if (msg !== lastWarn) { lastWarn = msg; log(msg); } }
+// message de blocage : affiché quelques secondes à la place de « Partage en cours » (la liste des lectures est cachée)
+let warnTimer = null;
+function warn(msg) {
+  if (msg !== lastWarn) { lastWarn = msg; log(msg); }
+  if (!stream) return;
+  setStatus('⚠ ' + msg, true);
+  clearTimeout(warnTimer);
+  warnTimer = setTimeout(() => { if (stream) setStatus(SHARE_MSG, true); }, 6000);
+}
 
 // ---------- démarrage ----------
 mountTree($('tree'), toggleResearch);
