@@ -1,10 +1,10 @@
-import { NODES, BASE, BRANCHES } from './data.js?v=20261221134553';
-import { compute, BASE_BY_ID, HOUSES, CARGO_IDS } from './calc.js?v=20261221134553';
+import { NODES, BASE, BRANCHES } from './data.js?v=20261224163455';
+import { compute, BASE_BY_ID, HOUSES, CARGO_IDS } from './calc.js?v=20261224163455';
 const HOUSE_OK = new Set(HOUSES.map((h) => h.id));
-import { analyze, resetCalibration, calibInfo } from './detect.js?v=20261221134553';
-import { initOcr } from './ocr.js?v=20261221134553';
-import { mountTree, updateTree } from './treeview.js?v=20261221134553';
-import { renderHouse, initPicker, openPicker, emptySlots, slotCat, placeDetected, icon, fixSlots, migrateGrow, toggleTable, toggleUpgrade, togglePanel, clearPanel, isUpgrade, renderVehicles, clearCar, MAX_CARS, CAR_BLOCK, setTune, tuneType, TUNE_MULTI, CAR_SLOTS, TUNE_TYPES, allRacks, RACK_SLOTS, securityTargets, STRUCT_MAX } from './houseview.js?v=20261221134553';
+import { analyze, resetCalibration, calibInfo } from './detect.js?v=20261224163455';
+import { initOcr } from './ocr.js?v=20261224163455';
+import { mountTree, updateTree } from './treeview.js?v=20261224163455';
+import { renderHouse, initPicker, openPicker, emptySlots, slotCat, placeDetected, icon, fixSlots, migrateGrow, toggleTable, toggleUpgrade, togglePanel, clearPanel, isUpgrade, renderVehicles, clearCar, MAX_CARS, CAR_BLOCK, setTune, tuneType, TUNE_MULTI, CAR_SLOTS, TUNE_TYPES, allRacks, RACK_SLOTS, securityTargets, STRUCT_MAX } from './houseview.js?v=20261224163455';
 
 const $ = (id) => document.getElementById(id);
 const KEY = 'rrauto:v1';
@@ -372,7 +372,19 @@ function apply(f) {
     }
     case 'security': {
       if (!confirmed('sec', JSON.stringify(f))) return false;
-      const all = securityTargets(st).filter((t) => (f.partial ? t.n > f.fuses.length : t.n === f.fuses.length));
+      // portail (clôture) : seul cet écran a une case de barbelé sous les alarmes. Le nombre de fusibles donne la clôture.
+      const isFence = !!f.wire && f.wire[0] !== '~';
+      if (isFence) {
+        const fence = FENCE_BY_FUSES[f.fuses.length];
+        let changed = false;
+        if (fence && st.fence !== fence) { st.fence = fence; changed = true; log('Clôture : ' + name(fence)); }
+        if (!fence && !st.fence) return false;
+        const n = setCells(st.slots.ffuse, 0, f.fuses) + setCells(st.slots.fmod, 0, f.alarms) + setCells(st.slots.fwire, 0, f.wire);
+        if (n) log(`Système de sécurité (${name(st.fence)}) mis à jour`);
+        return changed || n > 0;
+      }
+      // pas de case de barbelé : maison ou structure, jamais la clôture
+      const all = securityTargets(st).filter((t) => t.fk !== 'ffuse' && (f.partial ? t.n > f.fuses.length : t.n === f.fuses.length));
       if (!all.length) { warn(`Système de sécurité à ${f.partial ? 'plus de ' : ''}${f.fuses.length} fusibles : aucun bâtiment de ta base n'en a autant (vérifie ta maison et ta clôture)`); return false; }
       // plusieurs bâtiments possibles : celui dont les cases enregistrées ressemblent le plus à l'écran
       const score = (t) => f.fuses.reduce((a, v, i) => a + (v === (st.slots[t.fk][t.fs + i] ?? null) ? 1 : 0), 0) + f.alarms.reduce((a, v, i) => a + (v === (st.slots[t.mk][t.ms + i] ?? null) ? 1 : 0), 0);
@@ -413,6 +425,8 @@ function apply(f) {
   }
   return false;
 }
+// clôture d'après le nombre de fusibles de son système de sécurité (robrun.info)
+const FENCE_BY_FUSES = { 3: 'mesh_fence', 6: 'metal_fence', 9: 'concrete_fence' };
 // voiture détectée : première place libre de la partie Véhicules (−1 si plein)
 function placeCar(id) {
   let i = st.slots.car.findIndex((x) => !x);
