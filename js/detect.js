@@ -1,10 +1,10 @@
 // Reconnaît l'écran affiché dans le jeu et en extrait les informations utiles.
-import { ZONES, toPx, slotBox, slotTier, looksLikeTree, findNodes, fitTree, cellState, cellIcon, sheetIcons, iconDistance, setTransform, panelTransform, modelTransform, recordBoxes, takeBoxes, cellPixels, placedDistance, PLACE_SCALES } from './vision.js?v=20261224233239';
-import { read, parseNumber, norm } from './ocr.js?v=20261224233239';
-import { BASE, NODES } from './data.js?v=20261224233239';
-import { HOUSES, houseByTier, fenceByTier } from './calc.js?v=20261224233239';
-import { CARGO } from './cargo.js?v=20261224233239';
-import { RACK_CAP, CAR_SLOTS, HOUSE_SLOTS } from './houseview.js?v=20261224233239';
+import { ZONES, toPx, slotBox, slotTier, looksLikeTree, findNodes, fitTree, cellState, cellIcon, sheetIcons, iconDistance, setTransform, panelTransform, modelTransform, recordBoxes, takeBoxes, cellPixels, placedDistance, PLACE_SCALES } from './vision.js?v=20261224234059';
+import { read, parseNumber, norm } from './ocr.js?v=20261224234059';
+import { BASE, NODES } from './data.js?v=20261224234059';
+import { HOUSES, houseByTier, fenceByTier } from './calc.js?v=20261224234059';
+import { CARGO } from './cargo.js?v=20261224234059';
+import { RACK_CAP, CAR_SLOTS, HOUSE_SLOTS } from './houseview.js?v=20261224234059';
 
 // ---------- cases d'inventaire ----------
 const CELL_X = [371, 495, 619];
@@ -84,9 +84,28 @@ const PLAN_KIND = {
   cont: ['safe_s', 'safe_m', 'safe_l', 'stand_s', 'stand_m', 'stand_l'],
   rack: ['rack_s', 'rack_m', 'rack_l', 'cage_s', 'cage_m', 'cage_l'],
 };
+// meubles du labo et table de culture (robrun.info), dans l'ordre de assets/labfurn.webp
+const LAB_ICONS = ['reactor_1', 'reactor_2', 'reactor_3', 'freezer_1', 'freezer_2', 'freezer_3', 'lab_table', 'grow_table'];
+let labRefs = null;
+const labIcons = async () => (labRefs ||= await loadPlaced('../assets/labfurn.webp', LAB_ICONS.length, FURN_SCALES));
+PLAN_KIND.labequip = ['reactor', 'freezer', 'lab_table'];
+PLAN_KIND.table = ['grow_table'];
 async function readBox(img, x, y, kind) {
-  const refs = await furnIcons(), cell = cellPixels(img, x, y);
-  const d = PLAN_KIND[kind].map((id) => [placedDistance(cell, refs[FURN_ICONS.indexOf(id)]), id]).sort((a, b) => a[0] - b[0]);
+  const cell = cellPixels(img, x, y);
+  let d;
+  if (kind === 'labequip' || kind === 'table') {
+    // réacteur et congélateur : la forme donne le meuble, la couleur de la case son niveau
+    const refs = await labIcons(), groups = kind === 'table' ? { grow_table: ['grow_table'] } : { reactor: ['reactor_1', 'reactor_2', 'reactor_3'], freezer: ['freezer_1', 'freezer_2', 'freezer_3'], lab_table: ['lab_table'] };
+    d = Object.entries(groups).map(([g, ids]) => [Math.min(...ids.map((id) => placedDistance(cell, refs[LAB_ICONS.indexOf(id)]))), g]).sort((a, b) => a[0] - b[0]);
+    if (globalThis.DEBUG_OCR) console.log('carton', kind, Math.round(x), Math.round(y), d.slice(0, 2).map((e) => e[1] + ' ' + e[0].toFixed(1)).join(' · '));
+    if (d[0][0] > 100) return null;
+    if (d[0][0] > 75 || (d.length > 1 && d[1][0] - d[0][0] < 4)) return '?';
+    if (d[0][1] === 'grow_table' || d[0][1] === 'lab_table') return d[0][1];
+    const s = cellState(img, x, y);
+    return s.state === 'filled' && s.tier >= 1 && s.tier <= 3 ? `${d[0][1]}_${s.tier}` : '?';
+  }
+  const refs = await furnIcons();
+  d = PLAN_KIND[kind].map((id) => [placedDistance(cell, refs[FURN_ICONS.indexOf(id)]), id]).sort((a, b) => a[0] - b[0]);
   if (globalThis.DEBUG_OCR) console.log('carton', kind, Math.round(x), Math.round(y), d.slice(0, 2).map((e) => e[1] + ' ' + e[0].toFixed(1)).join(' · '));
   if (d[0][0] > 100) return null;          // case vide (dessin gris)
   if (d[0][0] > 75) return '?';
@@ -139,6 +158,27 @@ function planLayout(spec) {
     for (let i = 0; i < n; i++) out.push({ sec, i, kind: sec === 'furn' ? spec.furn[i] : sec, x: CELL_X[i % 3], y: y + Math.floor(i / 3) * 124.5 });
     y += Math.ceil(n / 3) * 124.5 + 34;
   });
+  return out;
+}
+// Plan d'une structure : sections dans l'ordre du jeu (relevé sur tes captures du labo et de la salle de culture)
+const STRUCT_PLAN_SECTIONS = {
+  chem_lab: [['equip', ['labequip', 'labequip', 'labequip']], ['lfurn', ['first_aid']], ['lrack', ['rack']]],
+  grow_room: [['gtable', Array(6).fill('table')], ['lfurn', ['first_aid']], ['xcont', ['cont']], ['lrack', ['rack', 'rack']]],
+};
+async function readStructPlan(img, id) {
+  const secs = STRUCT_PLAN_SECTIONS[id];
+  if (!secs) return null;
+  const cells = [];
+  let y = PLAN_TOP;
+  for (const [sec, kinds] of secs) {
+    kinds.forEach((kind, i) => cells.push({ sec, i, kind, x: CELL_X[i % 3], y: y + Math.floor(i / 3) * 124.5 }));
+    y += Math.ceil(kinds.length / 3) * 124.5 + 34;
+  }
+  const maxScroll = Math.max(0, Math.max(...cells.map((c) => c.y)) + 119 - PLAN_BOTTOM);
+  const visible = (c, o) => c.y - o >= PLAN_VIEW - 6 && c.y - o + 119 <= PLAN_BOTTOM + 6;
+  const o = maxScroll ? scrollOf(img) * maxScroll : 0;
+  const out = {};
+  for (const c of cells) (out[c.sec] ||= [])[c.i] = visible(c, o) ? await readBox(img, c.x, c.y - o, c.kind) : '~';
   return out;
 }
 async function readHousePlan(img, house) {
@@ -329,11 +369,8 @@ async function analyzePanel(frame, img, W, H, findings) {
       const inside = norm(((t.match(/\[(.*)\]?/) || [])[1] || t.slice(18)).replace(/\]/g, ''));
       const s = bestMatch(inside, BUILD_KEYS, 0.6);
       if (s) findings.push({ type: 'struct', id: s.id });
-      if (s?.id === 'grow_room' && similarity(norm((await read(frame, W, H, [368, 254, 620, 274], 'sub')).text), 'TABLES DE CULTURE') > 0.7) {
-        const cells = [];
-        for (let r = 0; r < 2; r++) for (const x of CELL_X) { const c = cellState(img, x, 278 + r * 124.5); cells.push(c.state === 'empty' ? null : c.state === 'filled' ? 'grow_table' : '~'); }
-        findings.push({ type: 'growTables', cells });
-      }
+      const plan = s ? await readStructPlan(img, s.id) : null;
+      if (plan) findings.push({ type: 'structPlan', id: s.id, ...plan });
       return { screen: 'Plan de structure' + (s ? ' : ' + BASE.find((b) => b.id === s.id).fr : ''), findings };
     }
     if (similarity(t.slice(0, 17), 'PLAN DE LA MAISON') > 0.75) {

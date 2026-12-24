@@ -1,10 +1,10 @@
-import { NODES, BASE, BRANCHES } from './data.js?v=20261224233239';
-import { compute, BASE_BY_ID, HOUSES, CARGO_IDS } from './calc.js?v=20261224233239';
+import { NODES, BASE, BRANCHES } from './data.js?v=20261224234059';
+import { compute, BASE_BY_ID, HOUSES, CARGO_IDS } from './calc.js?v=20261224234059';
 const HOUSE_OK = new Set(HOUSES.map((h) => h.id));
-import { analyze, resetCalibration, calibInfo } from './detect.js?v=20261224233239';
-import { initOcr } from './ocr.js?v=20261224233239';
-import { mountTree, updateTree } from './treeview.js?v=20261224233239';
-import { renderHouse, initPicker, openPicker, emptySlots, slotCat, placeDetected, icon, fixSlots, migrateGrow, toggleTable, toggleUpgrade, togglePanel, clearPanel, isUpgrade, placeFurnUpgrade, FENCE_SLOTS, renderVehicles, clearCar, MAX_CARS, CAR_BLOCK, setTune, tuneType, TUNE_MULTI, CAR_SLOTS, TUNE_TYPES, allRacks, RACK_SLOTS, securityTargets, STRUCT_MAX } from './houseview.js?v=20261224233239';
+import { analyze, resetCalibration, calibInfo } from './detect.js?v=20261224234059';
+import { initOcr } from './ocr.js?v=20261224234059';
+import { mountTree, updateTree } from './treeview.js?v=20261224234059';
+import { renderHouse, initPicker, openPicker, emptySlots, slotCat, placeDetected, icon, fixSlots, migrateGrow, toggleTable, toggleUpgrade, togglePanel, clearPanel, isUpgrade, placeFurnUpgrade, FENCE_SLOTS, renderVehicles, clearCar, MAX_CARS, CAR_BLOCK, setTune, tuneType, TUNE_MULTI, CAR_SLOTS, TUNE_TYPES, allRacks, RACK_SLOTS, securityTargets, STRUCT_MAX } from './houseview.js?v=20261224234059';
 
 const $ = (id) => document.getElementById(id);
 const KEY = 'rrauto:v1';
@@ -424,6 +424,32 @@ function apply(f) {
       if (f.bushes) n += setCells(st.slots.gbush, t * 6, f.bushes);
       if (f.upg) n += setCells(st.slots.gupg, t * 3, GROW_UPG.map((id) => (id in f.upg ? f.upg[id] : '~')));
       if (n) log(`Table de culture ${t % 6 + 1} mise à jour`);
+      return n > 0;
+    }
+    case 'structPlan': {
+      // plan d'une structure (labo, salle de culture) : meubles, conteneur, rayonnages, tables
+      lastPlace = { id: f.id, at: Date.now() };
+      if (!confirmed('sp', JSON.stringify(f))) return false;
+      const ks = st.slots.struct.slice(0, STRUCT_MAX).map((id, k) => (id === f.id ? k : -1)).filter((k) => k >= 0);
+      if (!ks.length) return false;
+      const k = ks[0];
+      let n = 0;
+      if (f.lfurn) n += setCells(st.slots.lfurn, k, f.lfurn);
+      if (f.xcont) n += setCells(st.slots.xcont, k, f.xcont);
+      if (f.lrack) n += setCells(st.slots.lrack, k * 2, f.lrack);
+      if (f.gtable) {
+        const r = st.slots.struct.slice(0, k).filter((id) => id === 'grow_room').length;
+        n += setCells(st.slots.gtable, r * 6, f.gtable);
+      }
+      if (f.equip) {
+        // labo : réacteur, congélateur, table de labo (la place de chacun dans la rangée importe peu)
+        const KIND = (id) => (/^reactor_/.test(id) ? 'lreact' : /^freezer_/.test(id) ? 'lfreez' : id === 'lab_table' ? 'ltable' : null);
+        const found = new Set();
+        for (const id of f.equip) { const kind = id && KIND(id); if (kind) { found.add(kind); n += setCells(st.slots[kind], k, [id]); } }
+        // toutes les cases lues (aucune cachée ni inconnue) : les meubles absents sont retirés
+        if (f.equip.every((v) => v !== '~' && v !== '?')) for (const kind of ['lreact', 'lfreez', 'ltable']) if (!found.has(kind)) n += setCells(st.slots[kind], k, [null]);
+      }
+      if (n) log(`Plan de structure (${name(f.id)}) mis à jour`);
       return n > 0;
     }
     case 'structs': {
