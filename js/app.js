@@ -1,10 +1,10 @@
-import { NODES, BASE, BRANCHES } from './data.js?v=20261224215718';
-import { compute, BASE_BY_ID, HOUSES, CARGO_IDS } from './calc.js?v=20261224215718';
+import { NODES, BASE, BRANCHES } from './data.js?v=20261224220558';
+import { compute, BASE_BY_ID, HOUSES, CARGO_IDS } from './calc.js?v=20261224220558';
 const HOUSE_OK = new Set(HOUSES.map((h) => h.id));
-import { analyze, resetCalibration, calibInfo } from './detect.js?v=20261224215718';
-import { initOcr } from './ocr.js?v=20261224215718';
-import { mountTree, updateTree } from './treeview.js?v=20261224215718';
-import { renderHouse, initPicker, openPicker, emptySlots, slotCat, placeDetected, icon, fixSlots, migrateGrow, toggleTable, toggleUpgrade, togglePanel, clearPanel, isUpgrade, FENCE_SLOTS, renderVehicles, clearCar, MAX_CARS, CAR_BLOCK, setTune, tuneType, TUNE_MULTI, CAR_SLOTS, TUNE_TYPES, allRacks, RACK_SLOTS, securityTargets, STRUCT_MAX } from './houseview.js?v=20261224215718';
+import { analyze, resetCalibration, calibInfo } from './detect.js?v=20261224220558';
+import { initOcr } from './ocr.js?v=20261224220558';
+import { mountTree, updateTree } from './treeview.js?v=20261224220558';
+import { renderHouse, initPicker, openPicker, emptySlots, slotCat, placeDetected, icon, fixSlots, migrateGrow, toggleTable, toggleUpgrade, togglePanel, clearPanel, isUpgrade, FENCE_SLOTS, renderVehicles, clearCar, MAX_CARS, CAR_BLOCK, setTune, tuneType, TUNE_MULTI, CAR_SLOTS, TUNE_TYPES, allRacks, RACK_SLOTS, securityTargets, STRUCT_MAX } from './houseview.js?v=20261224220558';
 
 const $ = (id) => document.getElementById(id);
 const KEY = 'rrauto:v1';
@@ -205,7 +205,7 @@ async function toggleShare() {
   $('share').textContent = 'Arrêter le partage';
   $('previewBox').hidden = false;
   // calibrage dès l'ouverture du partage, d'après la résolution reçue
-  resetCalibration(); lastThumb = null; lastResult = null; tableOpen = null; lastTableT = null;
+  resetCalibration(); lastThumb = null; lastResult = null; tableOpen = null; lastTableT = null; rackOpen = null; racksSeen.clear();
   showCalib(calibInfo(v.videoWidth, v.videoHeight));
   setStatus('Chargement de la lecture de texte…', true);
   await initOcr();
@@ -267,6 +267,7 @@ async function tick() {
     let changed = false;
     for (const f of findings) changed = apply(f) || changed;
     trackTable(findings);
+    trackRack(findings);
     if (changed) render();
   } catch (e) {
     console.error(e);
@@ -349,7 +350,7 @@ function apply(f) {
     }
     case 'rackContent': {
       if (!confirmed('rc:' + f.id, JSON.stringify(f.cells))) return false;
-      const r = allRacks(st).find((x) => x.id === f.id);
+      const r = pickRack(f);
       if (!r) return false;
       const n = setCells(st.slots.rcargo, r.j * RACK_SLOTS, f.cells);
       if (f.cells.includes('?')) warn('Rayonnage : une cargaison n\'est pas reconnue, ajoute-la à la main');
@@ -451,6 +452,30 @@ function apply(f) {
 }
 // clôture d'après le nombre de fusibles de son système de sécurité (robrun.info)
 const FENCE_BY_FUSES = { 3: 'mesh_fence', 6: 'metal_fence', 9: 'concrete_fence' };
+// Rayonnage ouvert : celui dont le contenu enregistré est le même que l'écran ; si le contenu a changé, c'est un
+// autre rayonnage du même type (pas encore ouvert pendant ce partage, de préférence vide). Une ouverture dure tant
+// que l'écran du rayonnage reste affiché.
+let rackOpen = null, rackMisses = 0;
+const racksSeen = new Set();
+function trackRack(findings) {
+  if (findings.some((f) => f.type === 'rackContent')) { rackMisses = 0; return; }
+  if (rackOpen && ++rackMisses >= 2) rackOpen = null;
+}
+function pickRack(f) {
+  const racks = allRacks(st).filter((x) => x.id === f.id);
+  if (!racks.length) return null;
+  if (rackOpen && rackOpen.id === f.id) { const r = racks.find((x) => x.j === rackOpen.j); if (r) return r; }
+  const saved = (r) => st.slots.rcargo.slice(r.j * RACK_SLOTS, r.j * RACK_SLOTS + f.cells.length);
+  const same = (r) => { const c = saved(r); return f.cells.every((v, i) => v === '~' || v === '?' || v === (c[i] ?? null)); };
+  const empty = (r) => !saved(r).some(Boolean);
+  const fresh = racks.filter((r) => !racksSeen.has(r.j));
+  const r = racks.find((x) => same(x) && !empty(x))           // même contenu que la dernière fois
+    || fresh.find(empty) || fresh[0]                              // contenu différent : un autre rayonnage pas encore ouvert
+    || racks.find(same);                                         // tous déjà ouverts : celui qui correspond (ex. vide)
+  if (!r) { warn(`${BASE_BY_ID.get(f.id)?.fr || f.id} : tous tes rayonnages de ce type sont déjà lus, ajoute un rayonnage dans ta base`); return null; }
+  rackOpen = { id: f.id, j: r.j }; racksSeen.add(r.j);
+  return r;
+}
 // table de culture concernée : une « ouverture » de table dure tant que l'écran de la table reste affiché (les deux
 // onglets vont à la même table). Quand on la ferme puis qu'on ouvre une table, c'est la table suivante.
 const GROW_UPG = ['fan', 'water_pump', 'uv_lamp'];
