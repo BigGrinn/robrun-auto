@@ -1,10 +1,10 @@
-import { NODES, BASE, BRANCHES } from './data.js?v=20261224164148';
-import { compute, BASE_BY_ID, HOUSES, CARGO_IDS } from './calc.js?v=20261224164148';
+import { NODES, BASE, BRANCHES } from './data.js?v=20261224164709';
+import { compute, BASE_BY_ID, HOUSES, CARGO_IDS } from './calc.js?v=20261224164709';
 const HOUSE_OK = new Set(HOUSES.map((h) => h.id));
-import { analyze, resetCalibration, calibInfo } from './detect.js?v=20261224164148';
-import { initOcr } from './ocr.js?v=20261224164148';
-import { mountTree, updateTree } from './treeview.js?v=20261224164148';
-import { renderHouse, initPicker, openPicker, emptySlots, slotCat, placeDetected, icon, fixSlots, migrateGrow, toggleTable, toggleUpgrade, togglePanel, clearPanel, isUpgrade, FENCE_SLOTS, renderVehicles, clearCar, MAX_CARS, CAR_BLOCK, setTune, tuneType, TUNE_MULTI, CAR_SLOTS, TUNE_TYPES, allRacks, RACK_SLOTS, securityTargets, STRUCT_MAX } from './houseview.js?v=20261224164148';
+import { analyze, resetCalibration, calibInfo } from './detect.js?v=20261224164709';
+import { initOcr } from './ocr.js?v=20261224164709';
+import { mountTree, updateTree } from './treeview.js?v=20261224164709';
+import { renderHouse, initPicker, openPicker, emptySlots, slotCat, placeDetected, icon, fixSlots, migrateGrow, toggleTable, toggleUpgrade, togglePanel, clearPanel, isUpgrade, FENCE_SLOTS, renderVehicles, clearCar, MAX_CARS, CAR_BLOCK, setTune, tuneType, TUNE_MULTI, CAR_SLOTS, TUNE_TYPES, allRacks, RACK_SLOTS, securityTargets, STRUCT_MAX } from './houseview.js?v=20261224164709';
 
 const $ = (id) => document.getElementById(id);
 const KEY = 'rrauto:v1';
@@ -388,7 +388,9 @@ function apply(f) {
         const all = securityTargets(st).filter((t) => t.fk !== 'ffuse' && t.n === n);
         if (!all.length) continue;
         const score = (t) => o.fuses.reduce((a, v, i) => a + (v === (st.slots[t.fk][t.fs + i] ?? null) ? 1 : 0), 0) + o.alarms.reduce((a, v, i) => a + (v === (st.slots[t.mk][t.ms + i] ?? null) ? 1 : 0), 0);
-        const best = Math.max(...all.map(score)), top = all.filter((t) => score(t) === best);
+        let best = Math.max(...all.map(score)), top = all.filter((t) => score(t) === best);
+        // même nombre de fusibles (caravane et salle de culture : 9) : le dernier bâtiment ouvert en jeu (moins de 5 min)
+        if (top.length > 1 && lastPlace && Date.now() - lastPlace.at < 300000) { const m = top.filter((t) => t.id === lastPlace.id); if (m.length === 1) top = m; }
         if (top.length > 1) { warn(`Système de sécurité : ${top.map((t) => t.name).join(' et ')} ont ${n} fusibles, remplis-le à la main`); return false; }
         const t = top[0], k = setCells(st.slots[t.fk], t.fs, o.fuses) + setCells(st.slots[t.mk], t.ms, o.alarms);
         if (k) log(`Système de sécurité (${t.name}) mis à jour`);
@@ -398,6 +400,7 @@ function apply(f) {
       return false;
     }
     case 'housePlan': {
+      lastPlace = { id: f.house, at: Date.now() };
       // plan de la maison : meubles, conteneurs et rayonnages visibles (les cases hors de l'écran ne changent pas)
       if (!confirmed('hp', JSON.stringify(f)) || st.house !== f.house) return false;
       const n = setCells(st.slots.furn, 0, f.furn) + setCells(st.slots.cont, 0, f.cont) + setCells(st.slots.rack, 0, f.rack);
@@ -421,6 +424,7 @@ function apply(f) {
       return n > 0;
     }
     case 'struct': {
+      lastPlace = { id: f.id, at: Date.now() };
       if (!confirmed('st', f.id) || st.slots.struct.slice(0, STRUCT_MAX).includes(f.id)) return false;
       for (let k = 0; k < STRUCT_MAX; k++) if (!st.slots.struct[k]) { st.slots.struct[k] = f.id; log(name(f.id) + ' ajouté à la parcelle'); return true; }
       return false;
@@ -450,6 +454,7 @@ function setCells(arr, start, cells) {
   return n;
 }
 let lastWarn = '';
+let lastPlace = null; // dernier plan ouvert en jeu (maison ou structure) : départage deux systèmes de sécurité semblables
 function warn(msg) { if (msg !== lastWarn) { lastWarn = msg; log(msg); } }
 
 // ---------- démarrage ----------

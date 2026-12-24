@@ -1,9 +1,9 @@
 // Parcelle de terrain, plan de la maison, systèmes de sécurité et salle de culture,
 // présentés comme dans le jeu : des emplacements à cliquer, remplis avec l'icône de l'objet
 // sur la couleur de son niveau.
-import { BASE, NODES } from './data.js?v=20261224164148';
-import { CARGO } from './cargo.js?v=20261224164148';
-import { BASE_BY_ID, HOUSES, FENCES, ASSET_RATE, FULL_VALUE, CARGO_IDS } from './calc.js?v=20261224164148';
+import { BASE, NODES } from './data.js?v=20261224164709';
+import { CARGO } from './cargo.js?v=20261224164709';
+import { BASE_BY_ID, HOUSES, FENCES, ASSET_RATE, FULL_VALUE, CARGO_IDS } from './calc.js?v=20261224164709';
 
 const ROMAN = ['0', 'I', 'II', 'III', 'IV'];
 const money = (n) => (Math.round(n || 0)).toLocaleString('fr-FR').replace(/\u202f|\u00a0/g, ' ') + ' $';
@@ -352,9 +352,9 @@ function structSlotOk(st, kind, i) {
 // systèmes de sécurité de la base : maison, clôture, structures (pour placer un écran lu en jeu)
 export function securityTargets(st) {
   const out = [], name = (id) => BASE_BY_ID.get(id)?.fr || id;
-  if (st.house && HOUSE_SLOTS[st.house]) out.push({ name: name(st.house), fk: 'hfuse', mk: 'hmod', fs: 0, ms: 0, n: HOUSE_SLOTS[st.house].hfuse });
-  if (st.fence && FENCE_SLOTS[st.fence] && !FENCE_SLOTS[st.fence].none) out.push({ name: name(st.fence), fk: 'ffuse', mk: 'fmod', fs: 0, ms: 0, n: FENCE_SLOTS[st.fence].ffuse });
-  st.slots.struct.slice(0, STRUCT_SLOTS).forEach((id, k) => { if (STRUCT_FUSES[id]) out.push({ name: name(id), fk: 'sfuse', mk: 'smod', fs: k * SFUSE_BLOCK, ms: k * SMOD_BLOCK, n: STRUCT_FUSES[id] }); });
+  if (st.house && HOUSE_SLOTS[st.house]) out.push({ id: st.house, name: name(st.house), fk: 'hfuse', mk: 'hmod', fs: 0, ms: 0, n: HOUSE_SLOTS[st.house].hfuse });
+  if (st.fence && FENCE_SLOTS[st.fence] && !FENCE_SLOTS[st.fence].none) out.push({ id: st.fence, name: name(st.fence), fk: 'ffuse', mk: 'fmod', fs: 0, ms: 0, n: FENCE_SLOTS[st.fence].ffuse });
+  st.slots.struct.slice(0, STRUCT_SLOTS).forEach((id, k) => { if (STRUCT_FUSES[id]) out.push({ id, name: name(id), fk: 'sfuse', mk: 'smod', fs: k * SFUSE_BLOCK, ms: k * SMOD_BLOCK, n: STRUCT_FUSES[id] }); });
   return out;
 }
 export const STRUCT_MAX = STRUCT_SLOTS;
@@ -363,6 +363,10 @@ const block = (st, kind, label, start, n) => n ? `<p class="pl-sub">${label || S
     <div class="sl-grid${COMPACT.has(kind) ? ' compact' : ''}">${Array.from({ length: n }, (_, i) => slot(kind, start + i, st.slots[kind][start + i])).join('')}</div>` : '';
 // meuble, conteneurs et rayonnages d'une structure (k = sa place sur la parcelle)
 const structPlan = (st, k) => Object.keys(PER_STRUCT).map((kind) => block(st, kind, null, k * PER_STRUCT[kind], STRUCT_PLAN[st.slots.struct[k]]?.[kind] || 0)).join('');
+// système de sécurité d'une structure (fusibles et alarmes), affiché dans le panneau de la salle de culture et du labo
+const OWN_SEC = new Set(['grow_room', 'chem_lab']);
+const structSec = (st, k) => block(st, 'sfuse', `Système de sécurité <small>(${STRUCT_FUSES[st.slots.struct[k]]} fusibles)</small>`, k * SFUSE_BLOCK, STRUCT_FUSES[st.slots.struct[k]] || 0)
+  + block(st, 'smod', 'Alarmes', k * SMOD_BLOCK, SMOD_BLOCK);
 const growK = (st, r) => st.slots.struct.slice(0, STRUCT_SLOTS).map((id, k) => (id === 'grow_room' ? k : -1)).filter((k) => k >= 0)[r];
 const growTables = (st, room) => `<p class="pl-sub">Tables de culture</p><div class="gt-list">${Array.from({ length: PER_ROOM.gtable }, (_, k) => growTable(st, room * PER_ROOM.gtable + k, k + 1)).join('')}</div>`;
 const OPEN_KEY = 'rrauto:open-panels';
@@ -383,6 +387,7 @@ export function clearPanel(st, key) {
   else if (what === 'fence') ['ffuse', 'fmod', 'fwire'].forEach((x) => wipe(x));
   else if (what === 'ssec') { wipe('sfuse', k * SFUSE_BLOCK, SFUSE_BLOCK); wipe('smod', k * SMOD_BLOCK, SMOD_BLOCK); }
   else if (what === 'lab' || what === 'grow') {
+    wipe('sfuse', k * SFUSE_BLOCK, SFUSE_BLOCK); wipe('smod', k * SMOD_BLOCK, SMOD_BLOCK);
     for (const m of LAB) { wipe(m.kind, k, 1); wipe(m.upg, k * m.types.length, m.types.length); }
     for (const x of Object.keys(PER_STRUCT)) wipe(x, k * PER_STRUCT[x], PER_STRUCT[x]);
     if (what === 'grow') { const r = +b; wipe('gtable', r * PER_ROOM.gtable, PER_ROOM.gtable); wipe('gupg', r * PER_ROOM.gupg, PER_ROOM.gupg); wipe('gbush', r * PER_ROOM.gbush, PER_ROOM.gbush); }
@@ -440,17 +445,17 @@ export function renderHouse(st) {
     out.push(panel('Laboratoire de chimie' + (labs.length > 1 ? ' ' + (j + 1) : ''), LAB.map((m) => {
       const n = m.types.length, has = st.slots[m.kind][k];
       return block(st, m.kind, m.label, k, 1) + (has ? block(st, m.upg, SLOT_CATS[m.upg].label, k * n, n) : '');
-    }).join('') + structPlan(st, k), 'Les améliorations apparaissent une fois le meuble posé.', 'lab:' + k));
+    }).join('') + structPlan(st, k) + structSec(st, k), 'Les améliorations apparaissent une fois le meuble posé.', 'lab:' + k));
   });
   st.slots.struct.slice(0, STRUCT_SLOTS).forEach((id, k) => {
-    if (!STRUCT_FUSES[id]) return;
+    if (!STRUCT_FUSES[id] || OWN_SEC.has(id)) return;
     out.push(panel(`Système de sécurité [${esc(BASE_BY_ID.get(id).fr)}]`,
       block(st, 'sfuse', null, k * SFUSE_BLOCK, STRUCT_FUSES[id]) + block(st, 'smod', null, k * SMOD_BLOCK, SMOD_BLOCK), '', 'ssec:' + k));
   });
   const rooms = growRooms(st);
   for (let r = 0; r < rooms; r++) {
     out.push(panel('Salle de culture' + (rooms > 1 ? ' ' + (r + 1) : ''),
-      growTables(st, r) + structPlan(st, growK(st, r)),
+      growTables(st, r) + structPlan(st, growK(st, r)) + structSec(st, growK(st, r)),
       `${PER_ROOM.gtable} tables au plus. Ouvre une table (▾) pour choisir ses améliorations et ses ${TBL_BUSH} buissons.`, `grow:${growK(st, r)}:${r}`));
   }
   const el = document.getElementById('plans');
