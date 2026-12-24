@@ -1,9 +1,9 @@
 // Parcelle de terrain, plan de la maison, systèmes de sécurité et salle de culture,
 // présentés comme dans le jeu : des emplacements à cliquer, remplis avec l'icône de l'objet
 // sur la couleur de son niveau.
-import { BASE, NODES } from './data.js?v=20261224164709';
-import { CARGO } from './cargo.js?v=20261224164709';
-import { BASE_BY_ID, HOUSES, FENCES, ASSET_RATE, FULL_VALUE, CARGO_IDS } from './calc.js?v=20261224164709';
+import { BASE, NODES } from './data.js?v=20261224164816';
+import { CARGO } from './cargo.js?v=20261224164816';
+import { BASE_BY_ID, HOUSES, FENCES, ASSET_RATE, FULL_VALUE, CARGO_IDS } from './calc.js?v=20261224164816';
 
 const ROMAN = ['0', 'I', 'II', 'III', 'IV'];
 const money = (n) => (Math.round(n || 0)).toLocaleString('fr-FR').replace(/\u202f|\u00a0/g, ' ') + ' $';
@@ -449,8 +449,9 @@ export function renderHouse(st) {
   });
   st.slots.struct.slice(0, STRUCT_SLOTS).forEach((id, k) => {
     if (!STRUCT_FUSES[id] || OWN_SEC.has(id)) return;
-    out.push(panel(`Système de sécurité [${esc(BASE_BY_ID.get(id).fr)}]`,
-      block(st, 'sfuse', null, k * SFUSE_BLOCK, STRUCT_FUSES[id]) + block(st, 'smod', null, k * SMOD_BLOCK, SMOD_BLOCK), '', 'ssec:' + k));
+    // garage, grand garage, atelier, entrepôt : un panneau à leur nom, avec leur système de sécurité
+    const same = st.slots.struct.slice(0, STRUCT_SLOTS).filter((x) => x === id).length > 1;
+    out.push(panel(esc(BASE_BY_ID.get(id).fr) + (same ? ' ' + (k + 1) : ''), structSec(st, k), '', 'ssec:' + k));
   });
   const rooms = growRooms(st);
   for (let r = 0; r < rooms; r++) {
