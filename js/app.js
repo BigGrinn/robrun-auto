@@ -1,10 +1,10 @@
-import { NODES, BASE, BRANCHES } from './data.js?v=20261224234059';
-import { compute, BASE_BY_ID, HOUSES, CARGO_IDS } from './calc.js?v=20261224234059';
+import { NODES, BASE, BRANCHES } from './data.js?v=20261224234337';
+import { compute, BASE_BY_ID, HOUSES, CARGO_IDS } from './calc.js?v=20261224234337';
 const HOUSE_OK = new Set(HOUSES.map((h) => h.id));
-import { analyze, resetCalibration, calibInfo } from './detect.js?v=20261224234059';
-import { initOcr } from './ocr.js?v=20261224234059';
-import { mountTree, updateTree } from './treeview.js?v=20261224234059';
-import { renderHouse, initPicker, openPicker, emptySlots, slotCat, placeDetected, icon, fixSlots, migrateGrow, toggleTable, toggleUpgrade, togglePanel, clearPanel, isUpgrade, placeFurnUpgrade, FENCE_SLOTS, renderVehicles, clearCar, MAX_CARS, CAR_BLOCK, setTune, tuneType, TUNE_MULTI, CAR_SLOTS, TUNE_TYPES, allRacks, RACK_SLOTS, securityTargets, STRUCT_MAX } from './houseview.js?v=20261224234059';
+import { analyze, resetCalibration, calibInfo } from './detect.js?v=20261224234337';
+import { initOcr } from './ocr.js?v=20261224234337';
+import { mountTree, updateTree } from './treeview.js?v=20261224234337';
+import { renderHouse, initPicker, openPicker, emptySlots, slotCat, placeDetected, icon, fixSlots, migrateGrow, toggleTable, toggleUpgrade, togglePanel, clearPanel, isUpgrade, PER_STRUCT, OLD_PER_STRUCT, STRUCT_RACKS, placeFurnUpgrade, FENCE_SLOTS, renderVehicles, clearCar, MAX_CARS, CAR_BLOCK, setTune, tuneType, TUNE_MULTI, CAR_SLOTS, TUNE_TYPES, allRacks, RACK_SLOTS, securityTargets, STRUCT_MAX } from './houseview.js?v=20261224234337';
 
 const $ = (id) => document.getElementById(id);
 const KEY = 'rrauto:v1';
@@ -16,7 +16,7 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 // ---------- état ----------
 function blank() {
   return { containers: [], houseCash: null, bank: 0, launderStock: 0, extraMoney: 0, extraGoods: 0, house: null, fence: null,
-    items: {}, slots: emptySlots(), growV: 2, extraAssets: 0, authority: null, lenny: false, research: new Set() };
+    items: {}, slots: emptySlots(), growV: 2, structV: 2, extraAssets: 0, authority: null, lenny: false, research: new Set() };
 }
 let st = load();
 function load() {
@@ -24,7 +24,7 @@ function load() {
     const o = JSON.parse(localStorage.getItem(KEY));
     if (o) {
       o.extraGoods = 0;
-      const s = { ...blank(), ...o, research: new Set(o.research || []), growV: o.growV, slots: { ...emptySlots(), ...(o.slots || {}) } };
+      const s = { ...blank(), ...o, research: new Set(o.research || []), growV: o.growV, structV: o.structV, slots: { ...emptySlots(), ...(o.slots || {}) } };
       // anciennes versions : meubles et structures rangés dans la liste des biens → emplacements
       // (les améliorations de tables de culture ajoutées dans Biens y restent)
       for (const [id, q] of Object.entries(s.items)) if (slotCat(id) && !isUpgrade(BASE_BY_ID.get(id))) { for (let k = 0; k < q; k++) { s.slots[slotCat(id)].push(null); placeDetected(s, id, true); } delete s.items[id]; for (const c of Object.values(s.slots)) while (c.length && !c[c.length - 1]) c.pop(); }
@@ -37,6 +37,20 @@ function load() {
         const i = s.slots.car.findIndex((x) => !x); s.slots.car[i < 0 ? s.slots.car.length : i] = id; if (--s.items[id] <= 0) delete s.items[id];
       }
       if (s.slots.car[0]) for (const id of Object.keys(s.items)) { const k = tuneType(id); if (k >= 0 && !s.slots.ctune[k]) { while (s.slots.ctune.length <= k) s.slots.ctune.push(null); s.slots.ctune[k] = id; if (--s.items[id] <= 0) delete s.items[id]; } }
+      if (s.structV !== 2) {
+        for (const kind of ['xcont', 'lrack']) {
+          const old = s.slots[kind] || [], neu = [];
+          old.forEach((id, i) => { if (id) neu[Math.floor(i / OLD_PER_STRUCT[kind]) * PER_STRUCT[kind] + (i % OLD_PER_STRUCT[kind])] = id; });
+          s.slots[kind] = Array.from(neu, (x) => x ?? null);
+        }
+        const rc = s.slots.rcargo || [], nrc = rc.slice(0, 2 * RACK_SLOTS);
+        for (let i = 0; i < 2 * OLD_PER_STRUCT.lrack; i++) {
+          const from = (2 + i) * RACK_SLOTS, to = (2 + Math.floor(i / 2) * STRUCT_RACKS + (i % 2)) * RACK_SLOTS;
+          for (let c = 0; c < RACK_SLOTS; c++) nrc[to + c] = rc[from + c] ?? null;
+        }
+        s.slots.rcargo = Array.from(nrc, (x) => x ?? null);
+        s.structV = 2;
+      }
       // cargaisons saisies dans Biens → panneau « Autres cargaisons » de la base
       for (const [id, q] of Object.entries(s.items)) if (CARGO_IDS.has(id)) { for (let c = 0; c < q; c++) { const i = s.slots.lcargo.findIndex((x) => !x); s.slots.lcargo[i < 0 ? s.slots.lcargo.length : i] = id; } delete s.items[id]; }
       // améliorations du mobilier ajoutées dans Biens → leurs places du panneau « Améliorations du mobilier »
@@ -435,8 +449,9 @@ function apply(f) {
       const k = ks[0];
       let n = 0;
       if (f.lfurn) n += setCells(st.slots.lfurn, k, f.lfurn);
-      if (f.xcont) n += setCells(st.slots.xcont, k, f.xcont);
-      if (f.lrack) n += setCells(st.slots.lrack, k * 2, f.lrack);
+      if (f.wbench) n += setCells(st.slots.wbench, k * PER_STRUCT.wbench, f.wbench);
+      if (f.xcont) n += setCells(st.slots.xcont, k * PER_STRUCT.xcont, f.xcont);
+      if (f.lrack) n += setCells(st.slots.lrack, k * PER_STRUCT.lrack, f.lrack);
       if (f.gtable) {
         const r = st.slots.struct.slice(0, k).filter((id) => id === 'grow_room').length;
         n += setCells(st.slots.gtable, r * 6, f.gtable);

@@ -1,10 +1,10 @@
 // Reconnaît l'écran affiché dans le jeu et en extrait les informations utiles.
-import { ZONES, toPx, slotBox, slotTier, looksLikeTree, findNodes, fitTree, cellState, cellIcon, sheetIcons, iconDistance, setTransform, panelTransform, modelTransform, recordBoxes, takeBoxes, cellPixels, placedDistance, PLACE_SCALES } from './vision.js?v=20261224234059';
-import { read, parseNumber, norm } from './ocr.js?v=20261224234059';
-import { BASE, NODES } from './data.js?v=20261224234059';
-import { HOUSES, houseByTier, fenceByTier } from './calc.js?v=20261224234059';
-import { CARGO } from './cargo.js?v=20261224234059';
-import { RACK_CAP, CAR_SLOTS, HOUSE_SLOTS } from './houseview.js?v=20261224234059';
+import { ZONES, toPx, slotBox, slotTier, looksLikeTree, findNodes, fitTree, cellState, cellIcon, sheetIcons, iconDistance, setTransform, panelTransform, modelTransform, recordBoxes, takeBoxes, cellPixels, placedDistance, PLACE_SCALES } from './vision.js?v=20261224234337';
+import { read, parseNumber, norm } from './ocr.js?v=20261224234337';
+import { BASE, NODES } from './data.js?v=20261224234337';
+import { HOUSES, houseByTier, fenceByTier } from './calc.js?v=20261224234337';
+import { CARGO } from './cargo.js?v=20261224234337';
+import { RACK_CAP, CAR_SLOTS, HOUSE_SLOTS } from './houseview.js?v=20261224234337';
 
 // ---------- cases d'inventaire ----------
 const CELL_X = [371, 495, 619];
@@ -90,6 +90,7 @@ let labRefs = null;
 const labIcons = async () => (labRefs ||= await loadPlaced('../assets/labfurn.webp', LAB_ICONS.length, FURN_SCALES));
 PLAN_KIND.labequip = ['reactor', 'freezer', 'lab_table'];
 PLAN_KIND.table = ['grow_table'];
+PLAN_KIND.wb = ['cargo_workbench', 'contraband_workbench'];
 async function readBox(img, x, y, kind) {
   const cell = cellPixels(img, x, y);
   let d;
@@ -164,6 +165,10 @@ function planLayout(spec) {
 const STRUCT_PLAN_SECTIONS = {
   chem_lab: [['equip', ['labequip', 'labequip', 'labequip']], ['lfurn', ['first_aid']], ['lrack', ['rack']]],
   grow_room: [['gtable', Array(6).fill('table')], ['lfurn', ['first_aid']], ['xcont', ['cont']], ['lrack', ['rack', 'rack']]],
+  // d'après les guides de joueurs (pas encore vu en jeu)
+  workshop: [['wbench', Array(4).fill('wb')], ['xcont', ['cont', 'cont']], ['lrack', Array(4).fill('rack')]],
+  car_garage: [['xcont', ['cont', 'cont']], ['lrack', ['rack']]],
+  large_car_garage: [['xcont', ['cont', 'cont']], ['lrack', ['rack', 'rack']]],
 };
 async function readStructPlan(img, id) {
   const secs = STRUCT_PLAN_SECTIONS[id];

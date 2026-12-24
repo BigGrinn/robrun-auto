@@ -1,9 +1,9 @@
 // Parcelle de terrain, plan de la maison, systèmes de sécurité et salle de culture,
 // présentés comme dans le jeu : des emplacements à cliquer, remplis avec l'icône de l'objet
 // sur la couleur de son niveau.
-import { BASE, NODES } from './data.js?v=20261224234059';
-import { CARGO } from './cargo.js?v=20261224234059';
-import { BASE_BY_ID, HOUSES, FENCES, ASSET_RATE, FULL_VALUE, CARGO_IDS } from './calc.js?v=20261224234059';
+import { BASE, NODES } from './data.js?v=20261224234337';
+import { CARGO } from './cargo.js?v=20261224234337';
+import { BASE_BY_ID, HOUSES, FENCES, ASSET_RATE, FULL_VALUE, CARGO_IDS } from './calc.js?v=20261224234337';
 
 const ROMAN = ['0', 'I', 'II', 'III', 'IV'];
 const money = (n) => (Math.round(n || 0)).toLocaleString('fr-FR').replace(/\u202f|\u00a0/g, ' ') + ' $';
@@ -54,6 +54,7 @@ export const SLOT_CATS = {
   lrack: { label: 'Rayonnages', empty: 'Rayonnage', accepts: (b) => /^(rack|cage)_/.test(b.id), manual: true },
   lcargo: { label: 'Cargaisons', empty: 'Cargaison', accepts: (b) => CARGO_IDS.has(b.id), manual: true },
   fupg: { label: 'Améliorations', empty: 'Amélioration', accepts: (b) => FUPG_ALL.has(b.id), manual: true },
+  wbench: { label: 'Établis', empty: 'Établi', accepts: (b) => b.id === 'cargo_workbench' || b.id === 'contraband_workbench', manual: true },
   xcont: { label: 'Conteneurs', empty: 'Conteneur', accepts: (b) => /^(safe|stand)_/.test(b.id), manual: true },
   rcargo: { label: 'Contenu', empty: 'Vide', accepts: (b) => CARGO_IDS.has(b.id), manual: true },
   crow: { label: 'Sacs de coffre', empty: 'Sacs de coffre', accepts: (b) => /^trunk_/.test(b.id), manual: true },
@@ -74,9 +75,16 @@ const RACK_BLOCK = 12;
 // rayonnages posés : ceux de la maison (blocs 0 et 1), puis celui de chaque laboratoire (bloc 2 + place de la structure)
 const HOUSE_RACKS = 2;
 // places des structures qui ont un plan (relevées en jeu) : meuble de premiers secours, conteneurs, rayonnages
-const STRUCT_RACKS = 2;
-const STRUCT_PLAN = { chem_lab: { lfurn: 1, xcont: 0, lrack: 1 }, grow_room: { lfurn: 1, xcont: 1, lrack: 2 } };
-const PER_STRUCT = { lfurn: 1, xcont: 1, lrack: STRUCT_RACKS };
+// places de chaque structure (labo, salle de culture : relevés en jeu ; atelier et garages : guides de joueurs)
+// blocs : 1 meuble, 4 établis, 2 conteneurs, 4 rayonnages par structure
+export const STRUCT_RACKS = 4;
+const STRUCT_PLAN = {
+  chem_lab: { lfurn: 1, lrack: 1 }, grow_room: { lfurn: 1, xcont: 1, lrack: 2 },
+  workshop: { wbench: 4, xcont: 2, lrack: 4 }, car_garage: { xcont: 2, lrack: 1 }, large_car_garage: { xcont: 2, lrack: 2 },
+};
+export const PER_STRUCT = { lfurn: 1, wbench: 4, xcont: 2, lrack: STRUCT_RACKS };
+// anciennes sauvegardes : 1 conteneur et 2 rayonnages par structure
+export const OLD_PER_STRUCT = { xcont: 1, lrack: 2 };
 function structSpotOk(st, kind, i) {
   const k = Math.floor(i / PER_STRUCT[kind]);
   return i % PER_STRUCT[kind] < (STRUCT_PLAN[st.slots.struct[k]]?.[kind] || 0);
@@ -436,6 +444,7 @@ export function clearPanel(st, key) {
   else if (what === 'house') ['hfuse', 'hmod'].forEach((x) => wipe(x));
   else if (what === 'fence') ['ffuse', 'fmod', 'fwire'].forEach((x) => wipe(x));
   else if (what === 'ssec') { wipe('sfuse', k * SFUSE_BLOCK, SFUSE_BLOCK); wipe('smod', k * SMOD_BLOCK, SMOD_BLOCK); }
+  else if (what === 'splan') for (const x of Object.keys(PER_STRUCT)) wipe(x, k * PER_STRUCT[x], PER_STRUCT[x]);
   else if (what === 'lab' || what === 'grow') {
     for (const m of LAB) { wipe(m.kind, k, 1); wipe(m.upg, k * m.types.length, m.types.length); }
     for (const x of Object.keys(PER_STRUCT)) wipe(x, k * PER_STRUCT[x], PER_STRUCT[x]);
@@ -502,6 +511,11 @@ export function renderHouse(st) {
       const n = m.types.length, has = st.slots[m.kind][k];
       return block(st, m.kind, m.label, k, 1) + (has ? block(st, m.upg, SLOT_CATS[m.upg].label, k * n, n) : '');
     }).join('') + structPlan(st, k), 'Les améliorations apparaissent une fois le meuble posé.', 'lab:' + k));
+  });
+  st.slots.struct.slice(0, STRUCT_SLOTS).forEach((id, k) => {
+    if (!STRUCT_PLAN[id] || id === 'chem_lab' || id === 'grow_room') return;
+    const same = st.slots.struct.slice(0, STRUCT_SLOTS).filter((x) => x === id).length > 1;
+    out.push(panel(esc(BASE_BY_ID.get(id).fr) + (same ? ' ' + (k + 1) : ''), structPlan(st, k), 'Places relevées dans les guides de joueurs (à confirmer en jeu).', 'splan:' + k));
   });
   const rooms = growRooms(st);
   for (let r = 0; r < rooms; r++) {
