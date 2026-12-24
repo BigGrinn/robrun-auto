@@ -1,10 +1,10 @@
 // Reconnaît l'écran affiché dans le jeu et en extrait les informations utiles.
-import { ZONES, toPx, slotBox, slotTier, looksLikeTree, findNodes, fitTree, cellState, cellIcon, sheetIcons, iconDistance, setTransform, panelTransform, modelTransform, recordBoxes, takeBoxes, cellPixels, placedDistance, PLACE_SCALES } from './vision.js?v=20261224164816';
-import { read, parseNumber, norm } from './ocr.js?v=20261224164816';
-import { BASE, NODES } from './data.js?v=20261224164816';
-import { HOUSES, houseByTier, fenceByTier } from './calc.js?v=20261224164816';
-import { CARGO } from './cargo.js?v=20261224164816';
-import { RACK_CAP, CAR_SLOTS, HOUSE_SLOTS } from './houseview.js?v=20261224164816';
+import { ZONES, toPx, slotBox, slotTier, looksLikeTree, findNodes, fitTree, cellState, cellIcon, sheetIcons, iconDistance, setTransform, panelTransform, modelTransform, recordBoxes, takeBoxes, cellPixels, placedDistance, PLACE_SCALES } from './vision.js?v=20261224165323';
+import { read, parseNumber, norm } from './ocr.js?v=20261224165323';
+import { BASE, NODES } from './data.js?v=20261224165323';
+import { HOUSES, houseByTier, fenceByTier } from './calc.js?v=20261224165323';
+import { CARGO } from './cargo.js?v=20261224165323';
+import { RACK_CAP, CAR_SLOTS, HOUSE_SLOTS } from './houseview.js?v=20261224165323';
 
 // ---------- cases d'inventaire ----------
 const CELL_X = [371, 495, 619];
@@ -21,7 +21,7 @@ async function cargoIcons() {
   return cargoRefs;
 }
 // case → null (vide), id reconnu, '?' (objet non reconnu) ou '~' (cachée par une bulle d'info)
-async function readCargo(img, x, y) {
+async function readCargo(img, x, y, only = null) {
   const s = cellState(img, x, y);
   if (s.state === 'empty') return null;
   if (s.state !== 'filled') return '~';
@@ -29,12 +29,27 @@ async function readCargo(img, x, y) {
   if (!sig) return '?';
   let best = '?', bd = Infinity, second = Infinity;
   CARGO.forEach((c, i) => {
-    if (c.t !== s.tier || !refs[i]) return;
+    if (c.t !== s.tier || !refs[i] || (only && !only(c))) return;
     const d = iconDistance(sig, refs[i]);
     if (d < bd) { second = bd; bd = d; best = c.id; } else if (d < second) second = d;
   });
   if (globalThis.DEBUG_OCR) console.log('cargaison', x, y, s.tier, best, bd.toFixed(1), second.toFixed(1));
   return bd < 35 && second - bd >= 4 ? best : '?';
+}
+// buisson : niveau = couleur de la case ; mûr = fleurs jaune vif dans le feuillage (absentes quand il pousse)
+function readBush(img, x, y) {
+  const s = cellState(img, x, y);
+  if (s.state === 'empty') return null;
+  if (s.state !== 'filled' || s.tier > 3) return '~';
+  const { x: px, y: py, w, h } = toPx(img.width, img.height, [x, y, x + 119, y + 119]);
+  const d = img.data, W = img.width;
+  let buds = 0, n = 0;
+  for (let j = Math.round(h * 0.05); j < h * 0.55; j++) for (let i = Math.round(w * 0.2); i < w * 0.78; i++) {
+    const k = ((py + j) * W + px + i) * 4, r = d[k], g = d[k + 1], b = d[k + 2];
+    n++; if (r > 150 && g > 110 && b < 90 && r - b > 80 && r > g) buds++;
+  }
+  if (globalThis.DEBUG_OCR) console.log('buisson', x, y, s.tier, (100 * buds / n).toFixed(2) + ' % jaune');
+  return `bush_${buds / n > 0.004 ? 'mature' : 'growing'}_${s.tier}`;
 }
 // pièce posée : celle du type donné au niveau lu (couleur du fond)
 const tuneKey = (id) => id.replace(/_\d$/, '');
@@ -232,7 +247,7 @@ async function analyzePanel(frame, img, W, H, findings) {
 
   // 1) Panneau de gauche (coffre, meuble, maison, terrain, voiture…)
   // titre : relu un peu plus haut puis plus bas si la lecture ne donne aucun écran connu (« ROYAL » sans le « E »…)
-  const known = (s) => ['SYSTEME DE SECURITE', 'PLAN DE STRUCTURE', 'PLAN DE LA MAISON'].some((k) => similarity(s.slice(0, k.length), k) > 0.75)
+  const known = (s) => ['SYSTEME DE SECURITE', 'PLAN DE STRUCTURE', 'PLAN DE LA MAISON', 'TABLE DE CULTURE'].some((k) => similarity(s.slice(0, k.length), k) > 0.75)
     || similarity(s, 'PARCELLE DE TERRAIN') > 0.75 || !!bestMatch(s, TITLED);
   let t = '';
   for (const [dx, dy] of panelSeen ? [[0, 0], [2, 0], [0, 1], [-2, 0], [0, -2], [2, 2]] : [[0, 0]]) {
@@ -276,6 +291,25 @@ async function analyzePanel(frame, img, W, H, findings) {
       // sans défilement : barbelé lu sous les alarmes (seules les clôtures en ont un)
       findings.push({ type: 'security', options: [{ fuses, alarms, wire, fence: wire[0] !== '~' }] });
       return { screen: `Système de sécurité (${fuses.length} fusibles)`, findings };
+    }
+    // table de culture : onglet des buissons (6 cases) ou « Accélération du processus » (3 améliorations)
+    if (similarity(t.slice(0, 16), 'TABLE DE CULTURE') > 0.75) {
+      const sub = norm((await read(frame, W, H, [368, 254, 620, 274], 'sub')).text);
+      if (similarity(sub.slice(0, 25), 'ACCELERATION DU PROCESSUS') > 0.7) {
+        // une amélioration de chaque : ventilateur (vert), pompe à eau (violet), lampe UV (jaune) ; la couleur suffit
+        const BY_TIER = { 1: 'fan', 2: 'water_pump', 3: 'uv_lamp' }, upg = {}, places = ['uv_lamp', 'water_pump', 'fan'];
+        CELL_X.forEach((x, i) => {
+          const c = cellState(img, x, 278);
+          if (c.state === 'empty') upg[places[i]] = null;
+          else if (c.state === 'filled' && BY_TIER[c.tier]) upg[BY_TIER[c.tier]] = BY_TIER[c.tier];
+        });
+        findings.push({ type: 'growTable', upg });
+        return { screen: 'Table de culture : améliorations', findings };
+      }
+      const bushes = [];
+      for (let r = 0; r < 2; r++) for (const x of CELL_X) bushes.push(readBush(img, x, 258 + r * 124));
+      findings.push({ type: 'growTable', bushes });
+      return { screen: 'Table de culture : buissons', findings };
     }
     // plan d'une structure : « PLAN DE STRUCTURE [LABORATOIRE DE CHIMIE] »
     if (similarity(t.slice(0, 17), 'PLAN DE STRUCTURE') > 0.75) {

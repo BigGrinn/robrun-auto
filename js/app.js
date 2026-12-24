@@ -1,10 +1,10 @@
-import { NODES, BASE, BRANCHES } from './data.js?v=20261224164816';
-import { compute, BASE_BY_ID, HOUSES, CARGO_IDS } from './calc.js?v=20261224164816';
+import { NODES, BASE, BRANCHES } from './data.js?v=20261224165323';
+import { compute, BASE_BY_ID, HOUSES, CARGO_IDS } from './calc.js?v=20261224165323';
 const HOUSE_OK = new Set(HOUSES.map((h) => h.id));
-import { analyze, resetCalibration, calibInfo } from './detect.js?v=20261224164816';
-import { initOcr } from './ocr.js?v=20261224164816';
-import { mountTree, updateTree } from './treeview.js?v=20261224164816';
-import { renderHouse, initPicker, openPicker, emptySlots, slotCat, placeDetected, icon, fixSlots, migrateGrow, toggleTable, toggleUpgrade, togglePanel, clearPanel, isUpgrade, FENCE_SLOTS, renderVehicles, clearCar, MAX_CARS, CAR_BLOCK, setTune, tuneType, TUNE_MULTI, CAR_SLOTS, TUNE_TYPES, allRacks, RACK_SLOTS, securityTargets, STRUCT_MAX } from './houseview.js?v=20261224164816';
+import { analyze, resetCalibration, calibInfo } from './detect.js?v=20261224165323';
+import { initOcr } from './ocr.js?v=20261224165323';
+import { mountTree, updateTree } from './treeview.js?v=20261224165323';
+import { renderHouse, initPicker, openPicker, emptySlots, slotCat, placeDetected, icon, fixSlots, migrateGrow, toggleTable, toggleUpgrade, togglePanel, clearPanel, isUpgrade, FENCE_SLOTS, renderVehicles, clearCar, MAX_CARS, CAR_BLOCK, setTune, tuneType, TUNE_MULTI, CAR_SLOTS, TUNE_TYPES, allRacks, RACK_SLOTS, securityTargets, STRUCT_MAX } from './houseview.js?v=20261224165323';
 
 const $ = (id) => document.getElementById(id);
 const KEY = 'rrauto:v1';
@@ -408,6 +408,20 @@ function apply(f) {
       if ([...f.furn, ...f.cont, ...f.rack].includes('?')) warn('Plan de la maison : un objet n\'est pas reconnu, choisis-le à la main');
       return n > 0;
     }
+    case 'growTable': {
+      // une table de culture ouverte : ses buissons ou ses améliorations (deux onglets de la même table)
+      if (!confirmed('gtb', JSON.stringify(f))) return false;
+      const rooms = st.slots.struct.slice(0, STRUCT_MAX).filter((id) => id === 'grow_room').length;
+      if (!rooms) { warn('Table de culture : ajoute d\'abord ta salle de culture dans la parcelle'); return false; }
+      const t = pickTable(f, rooms * 6);
+      if (t < 0) return false;
+      let n = 0;
+      if (st.slots.gtable[t] !== 'grow_table') { while (st.slots.gtable.length <= t) st.slots.gtable.push(null); st.slots.gtable[t] = 'grow_table'; n++; }
+      if (f.bushes) n += setCells(st.slots.gbush, t * 6, f.bushes);
+      if (f.upg) n += setCells(st.slots.gupg, t * 3, GROW_UPG.map((id) => (id in f.upg ? f.upg[id] : '~')));
+      if (n) log(`Table de culture ${t % 6 + 1} mise à jour`);
+      return n > 0;
+    }
     case 'structs': {
       // parcelle : les 2 places de structures supplémentaires telles qu'elles sont dans le jeu
       if (!confirmed('sts', JSON.stringify(f.cells))) return false;
@@ -434,6 +448,28 @@ function apply(f) {
 }
 // clôture d'après le nombre de fusibles de son système de sécurité (robrun.info)
 const FENCE_BY_FUSES = { 3: 'mesh_fence', 6: 'metal_fence', 9: 'concrete_fence' };
+// table de culture concernée : la même que l'écran précédent (autre onglet, moins de 2 min), sinon celle dont le
+// contenu enregistré ressemble à l'écran, sinon la première table vide, sinon une nouvelle table
+const GROW_UPG = ['fan', 'water_pump', 'uv_lamp'];
+let lastTable = null;
+function pickTable(f, count) {
+  if (lastTable && Date.now() - lastTable.at < 120000 && lastTable.t < count) { lastTable.at = Date.now(); return lastTable.t; }
+  const has = (t) => st.slots.gtable[t] === 'grow_table';
+  const cells = (t) => (f.bushes ? st.slots.gbush.slice(t * 6, t * 6 + 6) : GROW_UPG.map((_, k) => st.slots.gupg[t * 3 + k]));
+  const want = f.bushes || GROW_UPG.map((id) => (id in f.upg ? f.upg[id] : '~'));
+  const empty = (t) => !st.slots.gbush.slice(t * 6, t * 6 + 6).some(Boolean) && !st.slots.gupg.slice(t * 3, t * 3 + 3).some(Boolean);
+  let best = -1, bestScore = 0, tie = false;
+  for (let t = 0; t < count; t++) {
+    if (!has(t) || empty(t)) continue;
+    const c = cells(t), score = want.reduce((a, v, i) => a + (v !== '~' && v && v === c[i] ? 1 : 0), 0);
+    if (score > bestScore) { best = t; bestScore = score; tie = false; } else if (score && score === bestScore) tie = true;
+  }
+  let t = best >= 0 && !tie ? best : -1;
+  if (t < 0) for (let i = 0; i < count && t < 0; i++) if (has(i) && empty(i)) t = i;
+  if (t < 0) for (let i = 0; i < count && t < 0; i++) if (!has(i)) t = i;
+  if (t >= 0) lastTable = { t, at: Date.now() };
+  return t;
+}
 // voiture détectée : première place libre de la partie Véhicules (−1 si plein)
 function placeCar(id) {
   let i = st.slots.car.findIndex((x) => !x);
