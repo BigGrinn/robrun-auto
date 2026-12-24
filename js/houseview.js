@@ -1,9 +1,9 @@
 // Parcelle de terrain, plan de la maison, systèmes de sécurité et salle de culture,
 // présentés comme dans le jeu : des emplacements à cliquer, remplis avec l'icône de l'objet
 // sur la couleur de son niveau.
-import { BASE, NODES } from './data.js?v=20261224171114';
-import { CARGO } from './cargo.js?v=20261224171114';
-import { BASE_BY_ID, HOUSES, FENCES, ASSET_RATE, FULL_VALUE, CARGO_IDS } from './calc.js?v=20261224171114';
+import { BASE, NODES } from './data.js?v=20261224215718';
+import { CARGO } from './cargo.js?v=20261224215718';
+import { BASE_BY_ID, HOUSES, FENCES, ASSET_RATE, FULL_VALUE, CARGO_IDS } from './calc.js?v=20261224215718';
 
 const ROMAN = ['0', 'I', 'II', 'III', 'IV'];
 const money = (n) => (Math.round(n || 0)).toLocaleString('fr-FR').replace(/\u202f|\u00a0/g, ' ') + ' $';
@@ -364,9 +364,21 @@ const block = (st, kind, label, start, n) => n ? `<p class="pl-sub">${label || S
 // meuble, conteneurs et rayonnages d'une structure (k = sa place sur la parcelle)
 const structPlan = (st, k) => Object.keys(PER_STRUCT).map((kind) => block(st, kind, null, k * PER_STRUCT[kind], STRUCT_PLAN[st.slots.struct[k]]?.[kind] || 0)).join('');
 // système de sécurité d'une structure (fusibles et alarmes), affiché dans le panneau de la salle de culture et du labo
-const OWN_SEC = new Set(['grow_room', 'chem_lab']);
-const structSec = (st, k) => block(st, 'sfuse', `Système de sécurité <small>(${STRUCT_FUSES[st.slots.struct[k]]} fusibles)</small>`, k * SFUSE_BLOCK, STRUCT_FUSES[st.slots.struct[k]] || 0)
+const structSec = (st, k) => block(st, 'sfuse', `Fusibles <small>(${STRUCT_FUSES[st.slots.struct[k]]})</small>`, k * SFUSE_BLOCK, STRUCT_FUSES[st.slots.struct[k]] || 0)
   + block(st, 'smod', 'Alarmes', k * SMOD_BLOCK, SMOD_BLOCK);
+// Sécurité : un bloc par bâtiment de la parcelle (maison, clôture, structures), fusibles et alarmes (+ barbelé de la clôture)
+function securityPanel(st, house, fence) {
+  const parts = [];
+  if (house) parts.push(`<p class="sec-h">${esc(house.fr)}</p>` + section(st, 'hfuse', `Fusibles <small>(${capacity(st, 'hfuse')})</small>`) + section(st, 'hmod', 'Alarmes'));
+  if (fence) parts.push(`<p class="sec-h">${esc(fence.fr)}</p>` + (FENCE_SLOTS[st.fence]?.none ? '<p class="muted small">Pas de système de sécurité sur cette clôture.</p>'
+    : section(st, 'ffuse', `Fusibles <small>(${capacity(st, 'ffuse')})</small>`) + section(st, 'fmod', 'Alarmes') + section(st, 'fwire', 'Fil barbelé')));
+  st.slots.struct.slice(0, STRUCT_SLOTS).forEach((id, k) => {
+    if (!STRUCT_FUSES[id]) return;
+    const same = st.slots.struct.slice(0, STRUCT_SLOTS).filter((x) => x === id).length > 1;
+    parts.push(`<p class="sec-h">${esc(BASE_BY_ID.get(id).fr)}${same ? ' ' + (k + 1) : ''}</p>` + structSec(st, k));
+  });
+  return panel('Sécurité', parts.join(''), parts.length ? '' : 'Choisis ta maison, ta clôture et tes structures dans la parcelle : leurs systèmes de sécurité apparaissent ici.', 'security');
+}
 const growK = (st, r) => st.slots.struct.slice(0, STRUCT_SLOTS).map((id, k) => (id === 'grow_room' ? k : -1)).filter((k) => k >= 0)[r];
 const growTables = (st, room) => `<p class="pl-sub">Tables de culture</p><div class="gt-list">${Array.from({ length: PER_ROOM.gtable }, (_, k) => growTable(st, room * PER_ROOM.gtable + k, k + 1)).join('')}</div>`;
 const OPEN_KEY = 'rrauto:open-panels';
@@ -381,13 +393,13 @@ export function clearPanel(st, key) {
   const [what, a, b] = key.split(':'), k = +a;
   const wipe = (kind, start = 0, n = Infinity) => { const arr = st.slots[kind]; for (let i = start; i < Math.min(arr.length, start + n); i++) arr[i] = null; };
   if (what === 'parcel') { st.house = null; st.fence = null; wipe('struct'); }
-  else if (what === 'plan') ['furn', 'cont', 'rack', 'hfuse', 'hmod'].forEach((x) => wipe(x));
+  else if (what === 'plan') ['furn', 'cont', 'rack'].forEach((x) => wipe(x));
+  else if (what === 'security') ['hfuse', 'hmod', 'ffuse', 'fmod', 'fwire', 'sfuse', 'smod'].forEach((x) => wipe(x));
   else if (what === 'racks') wipe('rcargo');
   else if (what === 'house') ['hfuse', 'hmod'].forEach((x) => wipe(x));
   else if (what === 'fence') ['ffuse', 'fmod', 'fwire'].forEach((x) => wipe(x));
   else if (what === 'ssec') { wipe('sfuse', k * SFUSE_BLOCK, SFUSE_BLOCK); wipe('smod', k * SMOD_BLOCK, SMOD_BLOCK); }
   else if (what === 'lab' || what === 'grow') {
-    wipe('sfuse', k * SFUSE_BLOCK, SFUSE_BLOCK); wipe('smod', k * SMOD_BLOCK, SMOD_BLOCK);
     for (const m of LAB) { wipe(m.kind, k, 1); wipe(m.upg, k * m.types.length, m.types.length); }
     for (const x of Object.keys(PER_STRUCT)) wipe(x, k * PER_STRUCT[x], PER_STRUCT[x]);
     if (what === 'grow') { const r = +b; wipe('gtable', r * PER_ROOM.gtable, PER_ROOM.gtable); wipe('gupg', r * PER_ROOM.gupg, PER_ROOM.gupg); wipe('gbush', r * PER_ROOM.gbush, PER_ROOM.gbush); }
@@ -410,6 +422,12 @@ function summarize(el) {
       const next = sub.nextElementSibling;
       if (next && !next.querySelector('.sl[data-v]')) { sub.classList.add('none'); next.classList.add('none'); }
     }
+    // bâtiments sans rien de posé (catégorie Sécurité) : leur nom est caché aussi
+    for (const h of p.querySelectorAll('.sec-h')) {
+      let n = h.nextElementSibling, any = false;
+      while (n && !n.classList.contains('sec-h')) { if (n.querySelector?.('.sl[data-v]')) any = true; n = n.nextElementSibling; }
+      if (!any) h.classList.add('none');
+    }
     const filled = [...p.querySelectorAll('.sl[data-v]')];
     const v = filled.reduce((a, s) => a + +s.dataset.v, 0);
     p.querySelector('.pl-sum').textContent = filled.length
@@ -425,11 +443,11 @@ export function renderHouse(st) {
   const out = [];
   out.push(panel('Parcelle de terrain', `<p class="pl-sub">Structures de base</p>
     <div class="sl-grid">${slot('house', 0, st.house)}${slot('fence', 0, st.fence)}</div>${section(st, 'struct')}`, '', 'parcel'));
+  out.push(securityPanel(st, house, fence));
   if (house) {
     const g = '';
     // plan de la maison (ou de la caravane) avec son système de sécurité
-    out.push(panel(`Plan de la maison [${esc(house.fr)}]`, section(st, 'furn') + section(st, 'cont') + section(st, 'rack')
-      + section(st, 'hfuse', `Système de sécurité <small>(${capacity(st, 'hfuse')} fusibles)</small>`) + section(st, 'hmod', 'Alarmes'), g, 'plan'));
+    out.push(panel(`Plan de la maison [${esc(house.fr)}]`, section(st, 'furn') + section(st, 'cont') + section(st, 'rack'), g, 'plan'));
     const racks = allRacks(st);
     if (racks.length) {
       out.push(panel('Contenu des rayonnages', racks.map(({ id, j, where }) => block(st, 'rcargo',
@@ -437,27 +455,17 @@ export function renderHouse(st) {
         j * RACK_BLOCK, RACK_CAP[id])).join(''), 'Les cargaisons comptent à 100 % de leur valeur.', 'racks'));
     }
   } else out.push(panel('Plan de la maison', '', 'Choisis d\'abord ta maison dans la parcelle.'));
-  if (fence) {
-    out.push(panel(`Système de sécurité [${esc(fence.fr)}]`, section(st, 'ffuse') + section(st, 'fmod') + section(st, 'fwire'),
-      FENCE_SLOTS[st.fence]?.none ? 'Cette clôture n\'a pas de système de sécurité : pas de fusibles, d\'alarmes ni de barbelé.' : '', 'fence'));
-  }
   const labs = st.slots.struct.slice(0, STRUCT_SLOTS).map((id, k) => (id === 'chem_lab' ? k : -1)).filter((k) => k >= 0);
   labs.forEach((k, j) => {
     out.push(panel('Laboratoire de chimie' + (labs.length > 1 ? ' ' + (j + 1) : ''), LAB.map((m) => {
       const n = m.types.length, has = st.slots[m.kind][k];
       return block(st, m.kind, m.label, k, 1) + (has ? block(st, m.upg, SLOT_CATS[m.upg].label, k * n, n) : '');
-    }).join('') + structPlan(st, k) + structSec(st, k), 'Les améliorations apparaissent une fois le meuble posé.', 'lab:' + k));
-  });
-  st.slots.struct.slice(0, STRUCT_SLOTS).forEach((id, k) => {
-    if (!STRUCT_FUSES[id] || OWN_SEC.has(id)) return;
-    // garage, grand garage, atelier, entrepôt : un panneau à leur nom, avec leur système de sécurité
-    const same = st.slots.struct.slice(0, STRUCT_SLOTS).filter((x) => x === id).length > 1;
-    out.push(panel(esc(BASE_BY_ID.get(id).fr) + (same ? ' ' + (k + 1) : ''), structSec(st, k), '', 'ssec:' + k));
+    }).join('') + structPlan(st, k), 'Les améliorations apparaissent une fois le meuble posé.', 'lab:' + k));
   });
   const rooms = growRooms(st);
   for (let r = 0; r < rooms; r++) {
     out.push(panel('Salle de culture' + (rooms > 1 ? ' ' + (r + 1) : ''),
-      growTables(st, r) + structPlan(st, growK(st, r)) + structSec(st, growK(st, r)),
+      growTables(st, r) + structPlan(st, growK(st, r)),
       `${PER_ROOM.gtable} tables au plus. Ouvre une table (▾) pour choisir ses améliorations et ses ${TBL_BUSH} buissons.`, `grow:${growK(st, r)}:${r}`));
   }
   const el = document.getElementById('plans');
