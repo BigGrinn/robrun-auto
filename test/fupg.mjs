@@ -1,0 +1,21 @@
+import { createRequire } from 'module';
+const { chromium } = createRequire(process.env.GROOT + '/')('playwright');
+const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1300, height: 1100 } });
+p.on('pageerror', (e) => console.log('ERR', e.message));
+await p.addInitScript(() => localStorage.setItem('rrauto:open-panels', '["*"]'));
+await p.goto('http://localhost:8765/');
+await p.evaluate(() => localStorage.setItem('rrauto:v1', JSON.stringify({ house: 'small_house', research: [], items: {}, containers: [], growV: 2, slots: { furn: ['cargo_workbench', 'cargo_workbench', null, 'collection_table'] } })));
+await p.reload();
+const pan = () => p.$$eval('.plan', (l) => l.filter((x) => x.querySelector('.pl-title').textContent.trim() === 'Améliorations du mobilier').map((x) => [...x.querySelectorAll('.pl-sub')].map((s) => s.textContent.trim() + '=' + [...s.nextElementSibling.querySelectorAll('.sl')].map((c) => c.textContent.trim()).join('/')).join(' | '))[0]);
+console.log('panneau :', await pan(), '|', await p.textContent('#counted'));
+await p.click('.plan [data-slot="fupg"][data-n="2"]');
+console.log('choix étau :', await p.textContent('.picker h3'), await p.$$eval('.picker [data-pick]', (l) => l.map((x) => x.dataset.pick).join(',')));
+await p.click('.picker [data-pick="vise"]');
+await p.click('.plan [data-slot="fupg"][data-n="12"]');
+console.log('choix bureau :', await p.$$eval('.picker [data-pick]', (l) => l.map((x) => x.dataset.pick).join(',')));
+await p.click('.picker [data-pick="counter_3"]');
+console.log('après :', await p.textContent('#counted'));
+// retirer l'établi 1 : son étau ne compte plus
+await p.evaluate(() => { const o = JSON.parse(localStorage.getItem('rrauto:v1')); o.slots.furn[0] = null; localStorage.setItem('rrauto:v1', JSON.stringify(o)); });
+await p.reload(); console.log('établi 1 retiré :', await p.textContent('#counted'));
+await b.close();

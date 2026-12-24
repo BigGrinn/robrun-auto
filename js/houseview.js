@@ -1,9 +1,9 @@
 // Parcelle de terrain, plan de la maison, systèmes de sécurité et salle de culture,
 // présentés comme dans le jeu : des emplacements à cliquer, remplis avec l'icône de l'objet
 // sur la couleur de son niveau.
-import { BASE, NODES } from './data.js?v=20261224230554';
-import { CARGO } from './cargo.js?v=20261224230554';
-import { BASE_BY_ID, HOUSES, FENCES, ASSET_RATE, FULL_VALUE, CARGO_IDS } from './calc.js?v=20261224230554';
+import { BASE, NODES } from './data.js?v=20261224231133';
+import { CARGO } from './cargo.js?v=20261224231133';
+import { BASE_BY_ID, HOUSES, FENCES, ASSET_RATE, FULL_VALUE, CARGO_IDS } from './calc.js?v=20261224231133';
 
 const ROMAN = ['0', 'I', 'II', 'III', 'IV'];
 const money = (n) => (Math.round(n || 0)).toLocaleString('fr-FR').replace(/\u202f|\u00a0/g, ' ') + ' $';
@@ -52,6 +52,7 @@ export const SLOT_CATS = {
   ltupg: { label: 'Amélioration de la table', empty: 'Amélioration', accepts: (b) => b.id === 'lab_scales', manual: true },
   lfurn: { label: 'Mobilier', empty: 'Premiers secours', accepts: (b) => b.id === 'first_aid', manual: true },
   lrack: { label: 'Rayonnages', empty: 'Rayonnage', accepts: (b) => /^(rack|cage)_/.test(b.id), manual: true },
+  fupg: { label: 'Améliorations', empty: 'Amélioration', accepts: (b) => FUPG_ALL.has(b.id), manual: true },
   xcont: { label: 'Conteneurs', empty: 'Conteneur', accepts: (b) => /^(safe|stand)_/.test(b.id), manual: true },
   rcargo: { label: 'Contenu', empty: 'Vide', accepts: (b) => CARGO_IDS.has(b.id), manual: true },
   crow: { label: 'Sacs de coffre', empty: 'Sacs de coffre', accepts: (b) => /^trunk_/.test(b.id), manual: true },
@@ -90,6 +91,17 @@ export const RACK_SLOTS = RACK_BLOCK;
 // voitures (partie Biens) : chaque voiture n a ses places à partir de n × TUNE_TYPES.length (améliorations)
 // et de n × CAR_BLOCK (sacs de coffre, porte-bagages)
 export const MAX_CARS = 8, CAR_BLOCK = 3;
+// améliorations du mobilier : un bloc de 3 places par meuble de la maison (places 0 à 3), puis le bureau de blanchiment (bloc 4)
+const FUPG_BLOCK = 3, FUPG_BUREAU = 4;
+const FUPG_TYPE = {
+  locksmith: { fr: 'Outils de serrurerie', ids: ['locksmith'] }, cargo_saw: { fr: 'Scie à cargaison', ids: ['cargo_saw'] }, vise: { fr: 'Étau d\'établi', ids: ['vise'] },
+  printer: { fr: 'Imprimante d\'étiquettes', ids: ['printer_1', 'printer_3'] }, toolbox: { fr: 'Caisse à outils', ids: ['toolbox_2', 'toolbox_3'] },
+  counter: { fr: 'Compteuse de billets', ids: ['counter_1', 'counter_2', 'counter_3'] }, collection: { fr: 'Collection', ids: ['collection_1', 'collection_2', 'collection_3'] },
+};
+const FUPG_FOR = { cargo_workbench: ['locksmith', 'cargo_saw', 'vise'], contraband_workbench: ['printer', 'toolbox'], collection_table: ['collection'], bureau: ['counter'] };
+const FUPG_ALL = new Set(Object.values(FUPG_TYPE).flatMap((t) => t.ids));
+const fupgOwner = (st, b) => (b === FUPG_BUREAU ? (st.house ? 'bureau' : null) : st.slots.furn[b] || null);
+const fupgType = (st, i) => FUPG_TYPE[FUPG_FOR[fupgOwner(st, Math.floor(i / FUPG_BLOCK))]?.[i % FUPG_BLOCK]];
 export const CAR_SLOTS = {
   longhorn_van: { crow: 2, ccargo: 3 }, fukurou_tensa: { crow: 1, ccargo: 1 }, royal_e: { crow: 1, ccargo: 1 },
   longhorn_titan: { crow: 2, ccargo: 1 }, royal_j: { crow: 3, ccargo: 2 }, longhorn_wild: { crow: 1, ccargo: 1 },
@@ -130,6 +142,7 @@ const FURN_TYPES = {
 // type d'un emplacement précis (le mobilier dépend de la maison et de la place)
 function slotType(st, kind, n) {
   if (kind === 'ctune') return TUNE_SLOT[n % TUNE_TYPES.length];
+  if (kind === 'fupg') { const t = fupgType(curSt, n); return t ? { empty: t.fr, accepts: (b) => t.ids.includes(b.id) } : SLOT_CATS.fupg; }
   if (LAB_UPG[kind]) { const id = LAB_UPG[kind].types[n % LAB_UPG[kind].types.length], b = BASE_BY_ID.get(id); return { empty: b.fr, accepts: (x) => x.id === id }; }
   const spec = kind === 'furn' && st.house ? HOUSE_SLOTS[st.house]?.furn : null;
   return Array.isArray(spec) && FURN_TYPES[spec[n]] ? FURN_TYPES[spec[n]] : SLOT_CATS[kind];
@@ -155,6 +168,7 @@ export function capacity(st, kind, maxCap = false) {
   if (kind === 'sfuse') return STRUCT_SLOTS * SFUSE_BLOCK;
   if (kind === 'smod') return STRUCT_SLOTS * SMOD_BLOCK;
   if (kind === 'car') return MAX_CARS;
+  if (kind === 'fupg') return (FUPG_BUREAU + 1) * FUPG_BLOCK;
   if (kind === 'ctune') return MAX_CARS * TUNE_TYPES.length;
   if (LAB_FURN[kind]) return STRUCT_SLOTS;
   if (PER_STRUCT[kind]) return STRUCT_SLOTS * PER_STRUCT[kind];
@@ -171,7 +185,7 @@ export function capacity(st, kind, maxCap = false) {
 export function slotItems(st) {
   const out = [];
   for (const kind of Object.keys(SLOT_CATS)) (st.slots[kind] || []).slice(0, capacity(st, kind, true)).forEach((id, i) => {
-    if (id && (tableOf(kind, i) == null || tableHas(st, tableOf(kind, i))) && carSlotOk(st, kind, i) && structSlotOk(st, kind, i) && labSlotOk(st, kind, i) && rackSlotOk(st, kind, i)) out.push(id);
+    if (id && (tableOf(kind, i) == null || tableHas(st, tableOf(kind, i))) && carSlotOk(st, kind, i) && (kind !== 'fupg' || !!fupgType(st, i)) && structSlotOk(st, kind, i) && labSlotOk(st, kind, i) && rackSlotOk(st, kind, i)) out.push(id);
   });
   return out;
 }
@@ -366,6 +380,18 @@ const structPlan = (st, k) => Object.keys(PER_STRUCT).map((kind) => block(st, ki
 // système de sécurité d'une structure (fusibles et alarmes), affiché dans le panneau de la salle de culture et du labo
 const structSec = (st, k) => block(st, 'sfuse', `Fusibles <small>(${STRUCT_FUSES[st.slots.struct[k]]})</small>`, k * SFUSE_BLOCK, STRUCT_FUSES[st.slots.struct[k]] || 0)
   + block(st, 'smod', 'Alarmes', k * SMOD_BLOCK, SMOD_BLOCK);
+// Améliorations du mobilier : les places de chaque meuble posé dans la maison, et du bureau de blanchiment
+function furnUpgradesPanel(st) {
+  const parts = [];
+  for (let b = 0; b <= FUPG_BUREAU; b++) {
+    const owner = fupgOwner(st, b), types = FUPG_FOR[owner];
+    if (!types) continue;
+    const label = owner === 'bureau' ? 'Bureau de blanchiment' : BASE_BY_ID.get(owner).fr;
+    const same = owner !== 'bureau' && st.slots.furn.filter((x) => x === owner).length > 1;
+    parts.push(block(st, 'fupg', `${esc(label)}${same ? ' ' + (st.slots.furn.slice(0, b + 1).filter((x) => x === owner).length) : ''}`, b * FUPG_BLOCK, types.length));
+  }
+  return panel('Améliorations du mobilier', parts.join(''), 'Pose d\'abord tes établis et ta table de collections dans le plan de la maison : leurs places d\'amélioration apparaissent ici.', 'fupg');
+}
 // Sécurité : un bloc par bâtiment de la parcelle (maison, clôture, structures), fusibles et alarmes (+ barbelé de la clôture)
 function securityPanel(st, house, fence) {
   const parts = [];
@@ -394,6 +420,7 @@ export function clearPanel(st, key) {
   const wipe = (kind, start = 0, n = Infinity) => { const arr = st.slots[kind]; for (let i = start; i < Math.min(arr.length, start + n); i++) arr[i] = null; };
   if (what === 'parcel') { st.house = null; st.fence = null; wipe('struct'); }
   else if (what === 'plan') ['furn', 'cont', 'rack'].forEach((x) => wipe(x));
+  else if (what === 'fupg') wipe('fupg');
   else if (what === 'security') ['hfuse', 'hmod', 'ffuse', 'fmod', 'fwire', 'sfuse', 'smod'].forEach((x) => wipe(x));
   else if (what === 'racks') wipe('rcargo');
   else if (what === 'house') ['hfuse', 'hmod'].forEach((x) => wipe(x));
@@ -444,6 +471,7 @@ export function renderHouse(st) {
   out.push(panel('Parcelle de terrain', `<p class="pl-sub">Structures de base</p>
     <div class="sl-grid">${slot('house', 0, st.house)}${slot('fence', 0, st.fence)}</div>${section(st, 'struct')}`, '', 'parcel'));
   out.push(securityPanel(st, house, fence));
+  if (house) out.push(furnUpgradesPanel(st));
   if (house) {
     const g = '';
     // plan de la maison (ou de la caravane) avec son système de sécurité
@@ -531,7 +559,7 @@ export function openPicker(kind, n, current) {
   const groups = kind === 'upg' ? UPG_GROUPS.map(([label, f]) => [label, BASE.filter((b) => b.p && f(b))])
     : kind === 'other' ? OTHER_GROUPS.map(([label, f]) => [label, BASE.filter((b) => b.p && f(b))])
     : [['', kind === 'house' ? BASE.filter((b) => b.s === 'house') : kind === 'fence' ? FENCES : BASE.filter((b) => !b.leak && slotType(curSt, kind, n).accepts(b))]];
-  const title = kind === 'house' ? 'Maison' : kind === 'fence' ? 'Clôture' : kind === 'upg' ? 'Ajouter une amélioration' : kind === 'other' ? 'Ajouter un titre de terrain' : kind === 'furn' ? 'Mobilier : ' + slotType(curSt, kind, n).empty.toLowerCase() : kind === 'ctune' || LAB_UPG[kind] ? 'Amélioration : ' + slotType(curSt, kind, n).empty.toLowerCase() : SLOT_CATS[kind].label;
+  const title = kind === 'house' ? 'Maison' : kind === 'fence' ? 'Clôture' : kind === 'upg' ? 'Ajouter une amélioration' : kind === 'other' ? 'Ajouter un titre de terrain' : kind === 'furn' ? 'Mobilier : ' + slotType(curSt, kind, n).empty.toLowerCase() : kind === 'ctune' || kind === 'fupg' || LAB_UPG[kind] ? 'Amélioration : ' + slotType(curSt, kind, n).empty.toLowerCase() : SLOT_CATS[kind].label;
   showPicker(kind, n, current, title, groups);
 }
 function showPicker(kind, n, current, title, groups) {
