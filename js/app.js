@@ -1,10 +1,10 @@
-import { NODES, BASE, BRANCHES } from './data.js?v=20261224165323';
-import { compute, BASE_BY_ID, HOUSES, CARGO_IDS } from './calc.js?v=20261224165323';
+import { NODES, BASE, BRANCHES } from './data.js?v=20261224165819';
+import { compute, BASE_BY_ID, HOUSES, CARGO_IDS } from './calc.js?v=20261224165819';
 const HOUSE_OK = new Set(HOUSES.map((h) => h.id));
-import { analyze, resetCalibration, calibInfo } from './detect.js?v=20261224165323';
-import { initOcr } from './ocr.js?v=20261224165323';
-import { mountTree, updateTree } from './treeview.js?v=20261224165323';
-import { renderHouse, initPicker, openPicker, emptySlots, slotCat, placeDetected, icon, fixSlots, migrateGrow, toggleTable, toggleUpgrade, togglePanel, clearPanel, isUpgrade, FENCE_SLOTS, renderVehicles, clearCar, MAX_CARS, CAR_BLOCK, setTune, tuneType, TUNE_MULTI, CAR_SLOTS, TUNE_TYPES, allRacks, RACK_SLOTS, securityTargets, STRUCT_MAX } from './houseview.js?v=20261224165323';
+import { analyze, resetCalibration, calibInfo } from './detect.js?v=20261224165819';
+import { initOcr } from './ocr.js?v=20261224165819';
+import { mountTree, updateTree } from './treeview.js?v=20261224165819';
+import { renderHouse, initPicker, openPicker, emptySlots, slotCat, placeDetected, icon, fixSlots, migrateGrow, toggleTable, toggleUpgrade, togglePanel, clearPanel, isUpgrade, FENCE_SLOTS, renderVehicles, clearCar, MAX_CARS, CAR_BLOCK, setTune, tuneType, TUNE_MULTI, CAR_SLOTS, TUNE_TYPES, allRacks, RACK_SLOTS, securityTargets, STRUCT_MAX } from './houseview.js?v=20261224165819';
 
 const $ = (id) => document.getElementById(id);
 const KEY = 'rrauto:v1';
@@ -205,7 +205,7 @@ async function toggleShare() {
   $('share').textContent = 'Arrêter le partage';
   $('previewBox').hidden = false;
   // calibrage dès l'ouverture du partage, d'après la résolution reçue
-  resetCalibration(); lastThumb = null; lastResult = null;
+  resetCalibration(); lastThumb = null; lastResult = null; tableOpen = null; lastTableT = null;
   showCalib(calibInfo(v.videoWidth, v.videoHeight));
   setStatus('Chargement de la lecture de texte…', true);
   await initOcr();
@@ -266,6 +266,7 @@ async function tick() {
     if (!findings.some((f) => f.type === 'container')) lastContainer = null;
     let changed = false;
     for (const f of findings) changed = apply(f) || changed;
+    trackTable(findings);
     if (changed) render();
   } catch (e) {
     console.error(e);
@@ -448,26 +449,21 @@ function apply(f) {
 }
 // clôture d'après le nombre de fusibles de son système de sécurité (robrun.info)
 const FENCE_BY_FUSES = { 3: 'mesh_fence', 6: 'metal_fence', 9: 'concrete_fence' };
-// table de culture concernée : la même que l'écran précédent (autre onglet, moins de 2 min), sinon celle dont le
-// contenu enregistré ressemble à l'écran, sinon la première table vide, sinon une nouvelle table
+// table de culture concernée : une « ouverture » de table dure tant que l'écran de la table reste affiché (les deux
+// onglets vont à la même table). Quand on la ferme puis qu'on ouvre une table, c'est la table suivante.
 const GROW_UPG = ['fan', 'water_pump', 'uv_lamp'];
-let lastTable = null;
+let tableOpen = null, tableMisses = 0, lastTableT = null;
+function trackTable(findings) {
+  if (findings.some((f) => f.type === 'growTable')) { tableMisses = 0; return; }
+  if (tableOpen && ++tableMisses >= 2) { lastTableT = tableOpen.t; tableOpen = null; }
+}
 function pickTable(f, count) {
-  if (lastTable && Date.now() - lastTable.at < 120000 && lastTable.t < count) { lastTable.at = Date.now(); return lastTable.t; }
-  const has = (t) => st.slots.gtable[t] === 'grow_table';
-  const cells = (t) => (f.bushes ? st.slots.gbush.slice(t * 6, t * 6 + 6) : GROW_UPG.map((_, k) => st.slots.gupg[t * 3 + k]));
-  const want = f.bushes || GROW_UPG.map((id) => (id in f.upg ? f.upg[id] : '~'));
-  const empty = (t) => !st.slots.gbush.slice(t * 6, t * 6 + 6).some(Boolean) && !st.slots.gupg.slice(t * 3, t * 3 + 3).some(Boolean);
-  let best = -1, bestScore = 0, tie = false;
-  for (let t = 0; t < count; t++) {
-    if (!has(t) || empty(t)) continue;
-    const c = cells(t), score = want.reduce((a, v, i) => a + (v !== '~' && v && v === c[i] ? 1 : 0), 0);
-    if (score > bestScore) { best = t; bestScore = score; tie = false; } else if (score && score === bestScore) tie = true;
-  }
-  let t = best >= 0 && !tie ? best : -1;
-  if (t < 0) for (let i = 0; i < count && t < 0; i++) if (has(i) && empty(i)) t = i;
-  if (t < 0) for (let i = 0; i < count && t < 0; i++) if (!has(i)) t = i;
-  if (t >= 0) lastTable = { t, at: Date.now() };
+  if (tableOpen) return tableOpen.t < count ? tableOpen.t : -1;
+  let t;
+  if (lastTableT != null) t = lastTableT + 1;               // la table d'après
+  else t = 0;                                                 // 1re table ouverte depuis le début du partage
+  if (t >= count) { warn('Tables de culture : toutes les tables de ta salle sont déjà lues'); return -1; }
+  tableOpen = { t };
   return t;
 }
 // voiture détectée : première place libre de la partie Véhicules (−1 si plein)
