@@ -1,9 +1,9 @@
 // Parcelle de terrain, plan de la maison, systèmes de sécurité et salle de culture,
 // présentés comme dans le jeu : des emplacements à cliquer, remplis avec l'icône de l'objet
 // sur la couleur de son niveau.
-import { BASE, NODES } from './data.js?v=20261224231133';
-import { CARGO } from './cargo.js?v=20261224231133';
-import { BASE_BY_ID, HOUSES, FENCES, ASSET_RATE, FULL_VALUE, CARGO_IDS } from './calc.js?v=20261224231133';
+import { BASE, NODES } from './data.js?v=20261224232624';
+import { CARGO } from './cargo.js?v=20261224232624';
+import { BASE_BY_ID, HOUSES, FENCES, ASSET_RATE, FULL_VALUE, CARGO_IDS } from './calc.js?v=20261224232624';
 
 const ROMAN = ['0', 'I', 'II', 'III', 'IV'];
 const money = (n) => (Math.round(n || 0)).toLocaleString('fr-FR').replace(/\u202f|\u00a0/g, ' ') + ' $';
@@ -100,6 +100,13 @@ const FUPG_TYPE = {
 };
 const FUPG_FOR = { cargo_workbench: ['locksmith', 'cargo_saw', 'vise'], contraband_workbench: ['printer', 'toolbox'], collection_table: ['collection'], bureau: ['counter'] };
 const FUPG_ALL = new Set(Object.values(FUPG_TYPE).flatMap((t) => t.ids));
+// place une amélioration de meuble dans la première place libre qui l'accepte (false si aucune)
+export function placeFurnUpgrade(st, id) {
+  if (!FUPG_ALL.has(id)) return false;
+  const arr = st.slots.fupg || (st.slots.fupg = []);
+  for (let i = 0; i < (FUPG_BUREAU + 1) * FUPG_BLOCK; i++) if (!arr[i] && fupgType(st, i)?.ids.includes(id)) { while (arr.length <= i) arr.push(null); arr[i] = id; return true; }
+  return false;
+}
 const fupgOwner = (st, b) => (b === FUPG_BUREAU ? (st.house ? 'bureau' : null) : st.slots.furn[b] || null);
 const fupgType = (st, i) => FUPG_TYPE[FUPG_FOR[fupgOwner(st, Math.floor(i / FUPG_BLOCK))]?.[i % FUPG_BLOCK]];
 export const CAR_SLOTS = {

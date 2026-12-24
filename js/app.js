@@ -1,10 +1,10 @@
-import { NODES, BASE, BRANCHES } from './data.js?v=20261224231133';
-import { compute, BASE_BY_ID, HOUSES, CARGO_IDS } from './calc.js?v=20261224231133';
+import { NODES, BASE, BRANCHES } from './data.js?v=20261224232624';
+import { compute, BASE_BY_ID, HOUSES, CARGO_IDS } from './calc.js?v=20261224232624';
 const HOUSE_OK = new Set(HOUSES.map((h) => h.id));
-import { analyze, resetCalibration, calibInfo } from './detect.js?v=20261224231133';
-import { initOcr } from './ocr.js?v=20261224231133';
-import { mountTree, updateTree } from './treeview.js?v=20261224231133';
-import { renderHouse, initPicker, openPicker, emptySlots, slotCat, placeDetected, icon, fixSlots, migrateGrow, toggleTable, toggleUpgrade, togglePanel, clearPanel, isUpgrade, FENCE_SLOTS, renderVehicles, clearCar, MAX_CARS, CAR_BLOCK, setTune, tuneType, TUNE_MULTI, CAR_SLOTS, TUNE_TYPES, allRacks, RACK_SLOTS, securityTargets, STRUCT_MAX } from './houseview.js?v=20261224231133';
+import { analyze, resetCalibration, calibInfo } from './detect.js?v=20261224232624';
+import { initOcr } from './ocr.js?v=20261224232624';
+import { mountTree, updateTree } from './treeview.js?v=20261224232624';
+import { renderHouse, initPicker, openPicker, emptySlots, slotCat, placeDetected, icon, fixSlots, migrateGrow, toggleTable, toggleUpgrade, togglePanel, clearPanel, isUpgrade, placeFurnUpgrade, FENCE_SLOTS, renderVehicles, clearCar, MAX_CARS, CAR_BLOCK, setTune, tuneType, TUNE_MULTI, CAR_SLOTS, TUNE_TYPES, allRacks, RACK_SLOTS, securityTargets, STRUCT_MAX } from './houseview.js?v=20261224232624';
 
 const $ = (id) => document.getElementById(id);
 const KEY = 'rrauto:v1';
@@ -23,7 +23,7 @@ function load() {
   try {
     const o = JSON.parse(localStorage.getItem(KEY));
     if (o) {
-      o.extraGoods = 0; // ancienne case « Cargaisons et autres buissons », remplacée par la liste des cargaisons
+      o.extraGoods = 0;
       const s = { ...blank(), ...o, research: new Set(o.research || []), growV: o.growV, slots: { ...emptySlots(), ...(o.slots || {}) } };
       // anciennes versions : meubles et structures rangés dans la liste des biens → emplacements
       // (les améliorations de tables de culture ajoutées dans Biens y restent)
@@ -37,6 +37,8 @@ function load() {
         const i = s.slots.car.findIndex((x) => !x); s.slots.car[i < 0 ? s.slots.car.length : i] = id; if (--s.items[id] <= 0) delete s.items[id];
       }
       if (s.slots.car[0]) for (const id of Object.keys(s.items)) { const k = tuneType(id); if (k >= 0 && !s.slots.ctune[k]) { while (s.slots.ctune.length <= k) s.slots.ctune.push(null); s.slots.ctune[k] = id; if (--s.items[id] <= 0) delete s.items[id]; } }
+      // améliorations du mobilier ajoutées dans Biens → leurs places du panneau « Améliorations du mobilier »
+      for (const [id, q] of Object.entries(s.items)) for (let c = 0; c < q; c++) if (placeFurnUpgrade(s, id)) { if (--s.items[id] <= 0) delete s.items[id]; }
       for (const k of TUNE_MULTI) { const id = s.slots.ctune[k]; if (id) { s.slots[/^trunk_/.test(id) ? 'crow' : 'ccargo'].push(id); s.slots.ctune[k] = null; } }
       migrateGrow(s);
       return s;
@@ -84,8 +86,8 @@ function render() {
   };
   const entries = Object.entries(st.items);
   const isCargo = (id) => CARGO_IDS.has(id);
-  $('items').innerHTML = entries.filter(([id]) => !isUpgrade(BASE_BY_ID.get(id)) && !isCargo(id)).map(itemRow).join('');
-  $('upgrades').innerHTML = entries.filter(([id]) => isUpgrade(BASE_BY_ID.get(id))).map(itemRow).join('');
+  // titres de terrain (et anciennes améliorations ajoutées ici, pour qu'elles restent visibles tant qu'elles comptent)
+  $('items').innerHTML = entries.filter(([id]) => !isCargo(id)).map(itemRow).join('');
   $('cargos').innerHTML = entries.filter(([id]) => isCargo(id)).map(itemRow).join('');
 
   updateTree(st);
@@ -111,7 +113,6 @@ function bindUi() {
   $('authority').addEventListener('input', () => { const v = $('authority').value.trim(); st.authority = v === '' ? null : parseInput(v); render(); });
   $('lenny').addEventListener('change', () => { st.lenny = $('lenny').checked; render(); });
   $('addBtn').addEventListener('click', () => openPicker('other', 0, null));
-  $('addUpg').addEventListener('click', () => openPicker('upg', 0, null));
   $('addCargo').addEventListener('click', () => openPicker('cargo', 0, null));
   document.addEventListener('click', (e) => {
     // poubelle : vide un panneau ou une partie de la page (après confirmation)

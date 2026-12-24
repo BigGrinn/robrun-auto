@@ -1,0 +1,11 @@
+import { createRequire } from 'module';
+const { chromium } = createRequire(process.env.GROOT + '/')('playwright');
+const b = await chromium.launch(); const p = await b.newPage();
+p.on('pageerror', (e) => console.log('ERR', e.message));
+await p.goto('http://localhost:8765/');
+await p.evaluate(() => localStorage.setItem('rrauto:v1', JSON.stringify({ house: 'trailer', research: [], items: { vise: 1, counter_3: 1, plot_2: 1, uv_lamp: 1 }, containers: [], growV: 2, slots: { furn: ['cargo_workbench'] } })));
+await p.reload();
+console.log('partie améliorations dans Biens :', !!(await p.$('#addUpg')));
+console.log(await p.evaluate(() => { const o = JSON.parse(localStorage.getItem('rrauto:v1')); return 'biens ' + JSON.stringify(o.items) + ' · places ' + JSON.stringify(o.slots.fupg); }));
+console.log('liste Biens :', await p.$$eval('#items .item', (l) => l.map((x) => x.textContent.replace(/\s+/g, ' ').trim().split(' ').slice(0, 4).join(' ')).join(' | ')), '|', await p.textContent('#counted'));
+await b.close();

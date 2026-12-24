@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ROB RUN : calculateur de peine automatique</title>
 <meta name="description" content="Partage ta fenêtre ROB RUN : l'argent, la maison, les véhicules et la peine se remplissent tout seuls. Tout est analysé dans ton navigateur.">
-<link rel="stylesheet" href="css/style.css?v=20261224231133">
+<link rel="stylesheet" href="css/style.css?v=20261224232624">
 </head>
 <body>
 <header class="top">
@@ -66,7 +66,7 @@
 
     <section class="card">
       <h2>Biens <small>comptés à 40 % du prix d'achat</small> <button type="button" class="trash" data-clear="items" title="Effacer les biens et les véhicules" aria-label="Effacer les biens et les véhicules"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path fill="currentColor" d="M9 3h6l1 2h4v2H4V5h4l1-2zm-3 6h12l-1 12H7L6 9zm4 2v8h2v-8h-2zm4 0v8h-2v-8h2z"/></svg></button></h2>
-      <p class="muted small">Ce que tu as posé chez toi se choisit dans « Ta base », plus bas. Ici : tes voitures avec leurs améliorations, puis tes titres de terrain, tes cargaisons et les améliorations de ton mobilier.</p>
+      <p class="muted small">Ce que tu as posé chez toi se choisit dans « Ta base », plus bas. Ici : tes voitures avec leurs améliorations, puis tes titres de terrain et tes cargaisons. Les améliorations du mobilier se posent dans « Ta base ».</p>
       <h3 class="sub-h">Véhicules</h3>
       <div id="vehicles" class="vehicles"></div>
       <h3 class="sub-h">Titres de terrain</h3>
@@ -75,9 +75,6 @@
       <h3 class="sub-h">Cargaisons <small class="muted">(comptées à 100 %)</small></h3>
       <div id="cargos"></div>
       <button id="addCargo" class="btn add-other" type="button">+ Ajouter une cargaison</button>
-      <h3 class="sub-h">Améliorations du mobilier</h3>
-      <div id="upgrades"></div>
-      <button id="addUpg" class="btn add-other" type="button">+ Ajouter une amélioration</button>
       <label class="field"><span>Autres biens (prix d'achat)</span><input id="extraAssets" type="text" inputmode="numeric"></label>
       <p class="sum">Prix d'achat : <strong id="sumAssets">0 $</strong> → compté : <strong id="sumAssetsCounted">0 $</strong></p>
     </section>
@@ -115,6 +112,6 @@
 </main>
 
 <script src="vendor/tesseract/tesseract.min.js"></script>
-<script type="module" src="js/app.js?v=20261224231133"></script>
+<script type="module" src="js/app.js?v=20261224232624"></script>
 </body>
 </html>
