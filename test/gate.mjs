@@ -11,7 +11,7 @@ await p.addInitScript(([W, H]) => {
 }, [W, H]);
 await p.goto('http://localhost:8765/');
 // clôture pas encore choisie sur le site, maison = caravane (9 fusibles, comme une clôture en béton)
-await p.evaluate(() => localStorage.setItem('rrauto:v1', JSON.stringify({ house: 'trailer', research: [], items: {}, containers: [], slots: {}, growV: 2 })));
+await p.evaluate(([h, f]) => localStorage.setItem('rrauto:v1', JSON.stringify({ house: h, fence: f, research: [], items: {}, containers: [], slots: {}, growV: 2 })), [process.env.HOUSE || 'trailer', process.env.FENCE || null]);
 await p.reload();
 const seq = process.argv.slice(2);
 await p.evaluate((f) => __show('test/caps/' + f), seq[0]);

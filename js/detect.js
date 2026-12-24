@@ -1,10 +1,10 @@
 // Reconnaît l'écran affiché dans le jeu et en extrait les informations utiles.
-import { ZONES, toPx, slotBox, slotTier, looksLikeTree, findNodes, fitTree, cellState, cellIcon, sheetIcons, iconDistance, setTransform, panelTransform, modelTransform, recordBoxes, takeBoxes, cellPixels, placedDistance, PLACE_SCALES } from './vision.js?v=20261224163455';
-import { read, parseNumber, norm } from './ocr.js?v=20261224163455';
-import { BASE, NODES } from './data.js?v=20261224163455';
-import { HOUSES, houseByTier, fenceByTier } from './calc.js?v=20261224163455';
-import { CARGO } from './cargo.js?v=20261224163455';
-import { RACK_CAP, CAR_SLOTS, HOUSE_SLOTS } from './houseview.js?v=20261224163455';
+import { ZONES, toPx, slotBox, slotTier, looksLikeTree, findNodes, fitTree, cellState, cellIcon, sheetIcons, iconDistance, setTransform, panelTransform, modelTransform, recordBoxes, takeBoxes, cellPixels, placedDistance, PLACE_SCALES } from './vision.js?v=20261224164148';
+import { read, parseNumber, norm } from './ocr.js?v=20261224164148';
+import { BASE, NODES } from './data.js?v=20261224164148';
+import { HOUSES, houseByTier, fenceByTier } from './calc.js?v=20261224164148';
+import { CARGO } from './cargo.js?v=20261224164148';
+import { RACK_CAP, CAR_SLOTS, HOUSE_SLOTS } from './houseview.js?v=20261224164148';
 
 // ---------- cases d'inventaire ----------
 const CELL_X = [371, 495, 619];
@@ -71,7 +71,7 @@ async function readBox(img, x, y, kind) {
 // La liste défile (petite maison) : on cherche le défilement qui fait tomber les cases sur des cases.
 const PLAN_TOP = 278, PLAN_BOTTOM = 809.5, PLAN_VIEW = 250;
 // barre de défilement fine à droite du panneau (x ≈ 748) : piste de y = 258 à 808 ; renvoie 0 (en haut) à 1 (en bas)
-function scrollOf(img) {
+function scrollThumb(img) {
   const { width: W, data: d } = img;
   let bestCol = null;
   for (let rx = 742; rx <= 754; rx += 0.5) {
@@ -83,9 +83,28 @@ function scrollOf(img) {
     }
     if (n > 40 && (!bestCol || n > bestCol.n)) bestCol = { n, top, bot };
   }
-  if (!bestCol) return 0;
-  const len = bestCol.bot - bestCol.top, free = 550 - len;
-  return free > 5 ? Math.min(1, Math.max(0, (bestCol.top - 258) / free)) : 0;
+  return bestCol ? { top: bestCol.top, len: bestCol.bot - bestCol.top } : null;
+}
+function scrollOf(img) {
+  const t = scrollThumb(img);
+  if (!t) return 0;
+  const free = 550 - t.len;
+  return free > 5 ? Math.min(1, Math.max(0, (t.top - 258) / free)) : 0;
+}
+// Système de sécurité qui défile : R rangées de fusibles, la rangée d'alarmes, et (clôture) la case de barbelé.
+// La taille du curseur donne la hauteur de la liste, sa place le défilement : chaque case lue va à sa vraie place.
+const VIEW_H = 567, TRACK = 550, VIEW_BOTTOM = 809.5;
+const secBottom = (R, wire) => 278 + R * 124.5 + 34 + 119 + (wire ? 124.5 : 0);
+const secMaxScroll = (R, wire) => Math.max(0, secBottom(R, wire) - VIEW_BOTTOM);
+function secLayouts(thumb) {
+  const out = [];
+  for (let R = 1; R <= 9; R++) for (const wire of [0, 1]) {
+    const m = secMaxScroll(R, wire);
+    if (!m) continue;
+    const len = TRACK * VIEW_H / (VIEW_H + m);
+    if (Math.abs(len - thumb.len) <= 14) out.push({ R, wire, o: Math.min(1, Math.max(0, (thumb.top - 258) / (TRACK - thumb.len))) * m });
+  }
+  return out;
 }
 function planLayout(spec) {
   const out = [];
@@ -231,19 +250,31 @@ async function analyzePanel(frame, img, W, H, findings) {
         if (similarity(norm((await read(frame, W, H, [368, y + 6, 600, y + 31], 'sub')).text), 'MODULES SPECIAUX') > 0.7) rows = k;
       }
       const kind = (s, b) => (s.state === 'empty' ? null : s.state !== 'filled' ? '~' : DEF.find((x) => x.s === b && x.t === s.tier)?.id ?? '?');
-      if (!rows) {
-        // liste qui défile (petite maison : 27 fusibles) : si on est en haut, on lit les 4 premières rangées
-        if (similarity(norm((await read(frame, W, H, [368, 254, 620, 274], 'sub')).text), 'AMELIORATION DE LA DEFENSE') < 0.7) return { screen: 'Système de sécurité (remonte en haut de la liste)', findings };
-        const fuses = [];
-        for (let r = 0; r < 4; r++) for (const x of CELL_X) fuses.push(kind(cellState(img, x, 278 + r * 124.5), 'fuse'));
-        findings.push({ type: 'security', fuses, alarms: [], partial: true });
-        return { screen: 'Système de sécurité (12 premiers fusibles : fais défiler pour la suite)', findings };
+      const thumb = scrollThumb(img);
+      if (thumb && thumb.len < TRACK - 5) {
+        // la liste défile : une lecture par disposition possible (l'appli garde celle qui correspond à un bâtiment)
+        const seen = (y) => y >= PLAN_VIEW - 6 && y + 119 <= PLAN_BOTTOM + 6;
+        const options = [];
+        for (const L of secLayouts(thumb)) {
+          const lab = 278 + L.R * 124.5 - L.o;
+          if (lab + 31 <= PLAN_BOTTOM && lab + 6 >= PLAN_VIEW && similarity(norm((await read(frame, W, H, [368, lab + 6, 600, lab + 31], 'sub')).text), 'MODULES SPECIAUX') < 0.7) continue;
+          const fuses = [];
+          for (let r = 0; r < L.R; r++) { const y = 278 + r * 124.5 - L.o; for (const x of CELL_X) fuses.push(seen(y) ? kind(cellState(img, x, y), 'fuse') : '~'); }
+          const ya = lab + 34, yw = ya + 124.5;
+          const alarms = CELL_X.map((x) => (seen(ya) ? kind(cellState(img, x, ya), 'alarm') : '~'));
+          options.push({ fuses, alarms, wire: L.wire ? [seen(yw) ? kind(cellState(img, CELL_X[0], yw), 'wire') : '~'] : null, fence: !!L.wire });
+        }
+        if (!options.length) return { screen: 'Système de sécurité (liste qui défile non reconnue)', findings };
+        findings.push({ type: 'security', options });
+        return { screen: `Système de sécurité (${options.map((o) => o.fuses.length + ' fusibles').join(' ou ')}, liste qui défile)`, findings };
       }
+      if (!rows) return { screen: 'Système de sécurité (non reconnu)', findings };
       const fuses = [];
       for (let r = 0; r < rows; r++) for (const x of CELL_X) fuses.push(kind(cellState(img, x, 278 + r * 124.5), 'fuse'));
       const alarms = CELL_X.map((x) => kind(cellState(img, x, 278 + rows * 124.5 + 34), 'alarm'));
       const wire = [kind(cellState(img, CELL_X[0], 278 + rows * 124.5 + 34 + 124.5), 'wire')];
-      findings.push({ type: 'security', fuses, alarms, wire });
+      // sans défilement : barbelé lu sous les alarmes (seules les clôtures en ont un)
+      findings.push({ type: 'security', options: [{ fuses, alarms, wire, fence: wire[0] !== '~' }] });
       return { screen: `Système de sécurité (${fuses.length} fusibles)`, findings };
     }
     // plan d'une structure : « PLAN DE STRUCTURE [LABORATOIRE DE CHIMIE] »
