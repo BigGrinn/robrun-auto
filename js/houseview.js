@@ -1,9 +1,9 @@
 // Parcelle de terrain, plan de la maison, systèmes de sécurité et salle de culture,
 // présentés comme dans le jeu : des emplacements à cliquer, remplis avec l'icône de l'objet
 // sur la couleur de son niveau.
-import { BASE, NODES } from './data.js?v=20261224234626';
-import { CARGO } from './cargo.js?v=20261224234626';
-import { BASE_BY_ID, HOUSES, FENCES, ASSET_RATE, FULL_VALUE, CARGO_IDS } from './calc.js?v=20261224234626';
+import { BASE, NODES } from './data.js?v=20261224234646';
+import { CARGO } from './cargo.js?v=20261224234646';
+import { BASE_BY_ID, HOUSES, FENCES, ASSET_RATE, FULL_VALUE, CARGO_IDS } from './calc.js?v=20261224234646';
 
 const ROMAN = ['0', 'I', 'II', 'III', 'IV'];
 const money = (n) => (Math.round(n || 0)).toLocaleString('fr-FR').replace(/\u202f|\u00a0/g, ' ') + ' $';
@@ -451,7 +451,6 @@ export function clearPanel(st, key) {
   if (what === 'parcel') { st.house = null; st.fence = null; wipe('struct'); }
   else if (what === 'plan') ['furn', 'cont', 'rack'].forEach((x) => wipe(x));
   else if (what === 'fupg') wipe('fupg');
-  else if (what === 'lcargo') wipe('lcargo');
   else if (what === 'security') ['hfuse', 'hmod', 'ffuse', 'fmod', 'fwire', 'sfuse', 'smod'].forEach((x) => wipe(x));
   else if (what === 'racks') wipe('rcargo');
   else if (what === 'house') ['hfuse', 'hmod'].forEach((x) => wipe(x));
@@ -504,9 +503,6 @@ export function renderHouse(st) {
     <div class="sl-grid">${slot('house', 0, st.house)}${slot('fence', 0, st.fence)}</div>${section(st, 'struct')}`, '', 'parcel'));
   out.push(securityPanel(st, house, fence));
   if (house) out.push(furnUpgradesPanel(st));
-  // cargaisons posées ailleurs que dans un rayonnage (au sol, dans un établi…) : liste libre, une place vide de plus
-  const nl = Math.min(LCARGO_MAX, st.slots.lcargo.reduce((m, id, i) => (id ? i + 1 : m), 0) + 1);
-  out.push(panel('Autres cargaisons', block(st, 'lcargo', 'Cargaisons hors rayonnage', 0, nl), 'Comptées à 100 % de leur valeur. Celles des rayonnages se remplissent pendant le partage.', 'lcargo'));
   if (house) {
     const g = '';
     // plan de la maison (ou de la caravane) avec son système de sécurité

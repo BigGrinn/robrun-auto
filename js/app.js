@@ -1,10 +1,10 @@
-import { NODES, BASE, BRANCHES } from './data.js?v=20261224234626';
-import { compute, BASE_BY_ID, HOUSES, CARGO_IDS } from './calc.js?v=20261224234626';
+import { NODES, BASE, BRANCHES } from './data.js?v=20261224234646';
+import { compute, BASE_BY_ID, HOUSES, CARGO_IDS } from './calc.js?v=20261224234646';
 const HOUSE_OK = new Set(HOUSES.map((h) => h.id));
-import { analyze, resetCalibration, calibInfo } from './detect.js?v=20261224234626';
-import { initOcr } from './ocr.js?v=20261224234626';
-import { mountTree, updateTree } from './treeview.js?v=20261224234626';
-import { renderHouse, initPicker, openPicker, emptySlots, slotCat, placeDetected, icon, fixSlots, migrateGrow, toggleTable, toggleUpgrade, togglePanel, clearPanel, isUpgrade, fixCollections, furnUpgradeBlock, PER_STRUCT, OLD_PER_STRUCT, STRUCT_RACKS, placeFurnUpgrade, FENCE_SLOTS, renderVehicles, clearCar, MAX_CARS, CAR_BLOCK, setTune, tuneType, TUNE_MULTI, CAR_SLOTS, TUNE_TYPES, allRacks, RACK_SLOTS, securityTargets, STRUCT_MAX } from './houseview.js?v=20261224234626';
+import { analyze, resetCalibration, calibInfo } from './detect.js?v=20261224234646';
+import { initOcr } from './ocr.js?v=20261224234646';
+import { mountTree, updateTree } from './treeview.js?v=20261224234646';
+import { renderHouse, initPicker, openPicker, emptySlots, slotCat, placeDetected, icon, fixSlots, migrateGrow, toggleTable, toggleUpgrade, togglePanel, clearPanel, isUpgrade, fixCollections, furnUpgradeBlock, PER_STRUCT, OLD_PER_STRUCT, STRUCT_RACKS, placeFurnUpgrade, FENCE_SLOTS, renderVehicles, clearCar, MAX_CARS, CAR_BLOCK, setTune, tuneType, TUNE_MULTI, CAR_SLOTS, TUNE_TYPES, allRacks, RACK_SLOTS, RACK_CAP, securityTargets, STRUCT_MAX } from './houseview.js?v=20261224234646';
 
 const $ = (id) => document.getElementById(id);
 const KEY = 'rrauto:v1';
@@ -52,8 +52,14 @@ function load() {
         s.structV = 2;
       }
       fixCollections(s);
-      // cargaisons saisies dans Biens → panneau « Autres cargaisons » de la base
-      for (const [id, q] of Object.entries(s.items)) if (CARGO_IDS.has(id)) { for (let c = 0; c < q; c++) { const i = s.slots.lcargo.findIndex((x) => !x); s.slots.lcargo[i < 0 ? s.slots.lcargo.length : i] = id; } delete s.items[id]; }
+      // ancien panneau « Autres cargaisons » (supprimé) : ses cargaisons vont dans une place libre d'un rayonnage posé,
+      // sinon dans la liste de Biens (elles restent visibles et comptées)
+      for (const id of s.slots.lcargo || []) {
+        if (!id) continue;
+        const free = allRacks(s).flatMap((r) => Array.from({ length: RACK_CAP[r.id] }, (_, c) => r.j * RACK_SLOTS + c)).find((i) => !s.slots.rcargo[i]);
+        if (free != null) { while (s.slots.rcargo.length <= free) s.slots.rcargo.push(null); s.slots.rcargo[free] = id; } else s.items[id] = (s.items[id] || 0) + 1;
+      }
+      s.slots.lcargo = [];
       // améliorations du mobilier ajoutées dans Biens → leurs places du panneau « Améliorations du mobilier »
       for (const [id, q] of Object.entries(s.items)) for (let c = 0; c < q; c++) if (placeFurnUpgrade(s, id)) { if (--s.items[id] <= 0) delete s.items[id]; }
       for (const k of TUNE_MULTI) { const id = s.slots.ctune[k]; if (id) { s.slots[/^trunk_/.test(id) ? 'crow' : 'ccargo'].push(id); s.slots.ctune[k] = null; } }

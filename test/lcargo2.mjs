@@ -1,0 +1,11 @@
+import { createRequire } from 'module';
+const { chromium } = createRequire(process.env.GROOT + '/')('playwright');
+const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1300, height: 1000 } });
+p.on('pageerror', (e) => console.log('ERR', e.message));
+await p.goto('http://localhost:8765/');
+const rc = ['bush_growing_1', 'bush_growing_1', 'bush_growing_1', 'bush_growing_1', 'bush_growing_1'];
+await p.evaluate((rc) => localStorage.setItem('rrauto:v1', JSON.stringify({ house: 'trailer', research: [], items: {}, containers: [], growV: 2, structV: 2, slots: { rack: ['rack_s'], rcargo: rc, lcargo: ['hard_crystal_2', 'hard_crystal_2', 'cargo_safe'] } })), rc);
+await p.reload();
+console.log('panneau Autres cargaisons :', await p.$$eval('.plan .pl-title', (l) => l.some((x) => /Autres cargaisons/.test(x.textContent))));
+console.log(await p.evaluate(() => { const o = JSON.parse(localStorage.getItem('rrauto:v1')); return 'rayonnage ' + JSON.stringify(o.slots.rcargo.filter(Boolean)) + ' · biens ' + JSON.stringify(o.items) + ' · lcargo ' + JSON.stringify(o.slots.lcargo); }), '|', await p.textContent('#counted'));
+await b.close();
