@@ -1,10 +1,10 @@
-import { NODES, BASE, BRANCHES } from './data.js?v=20261224234337';
-import { compute, BASE_BY_ID, HOUSES, CARGO_IDS } from './calc.js?v=20261224234337';
+import { NODES, BASE, BRANCHES } from './data.js?v=20261224234626';
+import { compute, BASE_BY_ID, HOUSES, CARGO_IDS } from './calc.js?v=20261224234626';
 const HOUSE_OK = new Set(HOUSES.map((h) => h.id));
-import { analyze, resetCalibration, calibInfo } from './detect.js?v=20261224234337';
-import { initOcr } from './ocr.js?v=20261224234337';
-import { mountTree, updateTree } from './treeview.js?v=20261224234337';
-import { renderHouse, initPicker, openPicker, emptySlots, slotCat, placeDetected, icon, fixSlots, migrateGrow, toggleTable, toggleUpgrade, togglePanel, clearPanel, isUpgrade, PER_STRUCT, OLD_PER_STRUCT, STRUCT_RACKS, placeFurnUpgrade, FENCE_SLOTS, renderVehicles, clearCar, MAX_CARS, CAR_BLOCK, setTune, tuneType, TUNE_MULTI, CAR_SLOTS, TUNE_TYPES, allRacks, RACK_SLOTS, securityTargets, STRUCT_MAX } from './houseview.js?v=20261224234337';
+import { analyze, resetCalibration, calibInfo } from './detect.js?v=20261224234626';
+import { initOcr } from './ocr.js?v=20261224234626';
+import { mountTree, updateTree } from './treeview.js?v=20261224234626';
+import { renderHouse, initPicker, openPicker, emptySlots, slotCat, placeDetected, icon, fixSlots, migrateGrow, toggleTable, toggleUpgrade, togglePanel, clearPanel, isUpgrade, fixCollections, furnUpgradeBlock, PER_STRUCT, OLD_PER_STRUCT, STRUCT_RACKS, placeFurnUpgrade, FENCE_SLOTS, renderVehicles, clearCar, MAX_CARS, CAR_BLOCK, setTune, tuneType, TUNE_MULTI, CAR_SLOTS, TUNE_TYPES, allRacks, RACK_SLOTS, securityTargets, STRUCT_MAX } from './houseview.js?v=20261224234626';
 
 const $ = (id) => document.getElementById(id);
 const KEY = 'rrauto:v1';
@@ -51,6 +51,7 @@ function load() {
         s.slots.rcargo = Array.from(nrc, (x) => x ?? null);
         s.structV = 2;
       }
+      fixCollections(s);
       // cargaisons saisies dans Biens → panneau « Autres cargaisons » de la base
       for (const [id, q] of Object.entries(s.items)) if (CARGO_IDS.has(id)) { for (let c = 0; c < q; c++) { const i = s.slots.lcargo.findIndex((x) => !x); s.slots.lcargo[i < 0 ? s.slots.lcargo.length : i] = id; } delete s.items[id]; }
       // améliorations du mobilier ajoutées dans Biens → leurs places du panneau « Améliorations du mobilier »
@@ -465,6 +466,15 @@ function apply(f) {
         if (f.equip.every((v) => v !== '~' && v !== '?')) for (const kind of ['lreact', 'lfreez', 'ltable']) if (!found.has(kind)) n += setCells(st.slots[kind], k, [null]);
       }
       if (n) log(`Plan de structure (${name(f.id)}) mis à jour`);
+      return n > 0;
+    }
+    case 'furnUpg': {
+      // améliorations d'un meuble (table de collections) : une place par niveau
+      if (!confirmed('fu:' + f.owner, JSON.stringify(f.cells))) return false;
+      const start = furnUpgradeBlock(st, f.owner);
+      if (start < 0) { warn(`${name(f.owner)} : pose-la d'abord dans le plan de ta maison`); return false; }
+      const n = setCells(st.slots.fupg, start, f.cells);
+      if (n) log(`${name(f.owner)} : améliorations mises à jour`);
       return n > 0;
     }
     case 'structs': {

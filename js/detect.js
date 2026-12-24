@@ -1,10 +1,10 @@
 // Reconnaît l'écran affiché dans le jeu et en extrait les informations utiles.
-import { ZONES, toPx, slotBox, slotTier, looksLikeTree, findNodes, fitTree, cellState, cellIcon, sheetIcons, iconDistance, setTransform, panelTransform, modelTransform, recordBoxes, takeBoxes, cellPixels, placedDistance, PLACE_SCALES } from './vision.js?v=20261224234337';
-import { read, parseNumber, norm } from './ocr.js?v=20261224234337';
-import { BASE, NODES } from './data.js?v=20261224234337';
-import { HOUSES, houseByTier, fenceByTier } from './calc.js?v=20261224234337';
-import { CARGO } from './cargo.js?v=20261224234337';
-import { RACK_CAP, CAR_SLOTS, HOUSE_SLOTS } from './houseview.js?v=20261224234337';
+import { ZONES, toPx, slotBox, slotTier, looksLikeTree, findNodes, fitTree, cellState, cellIcon, sheetIcons, iconDistance, setTransform, panelTransform, modelTransform, recordBoxes, takeBoxes, cellPixels, placedDistance, PLACE_SCALES } from './vision.js?v=20261224234626';
+import { read, parseNumber, norm } from './ocr.js?v=20261224234626';
+import { BASE, NODES } from './data.js?v=20261224234626';
+import { HOUSES, houseByTier, fenceByTier } from './calc.js?v=20261224234626';
+import { CARGO } from './cargo.js?v=20261224234626';
+import { RACK_CAP, CAR_SLOTS, HOUSE_SLOTS } from './houseview.js?v=20261224234626';
 
 // ---------- cases d'inventaire ----------
 const CELL_X = [371, 495, 619];
@@ -398,6 +398,11 @@ async function analyzePanel(frame, img, W, H, findings) {
     const amount = /^\$\d/.test(amountTxt) ? parseNumber(amountTxt) : null;
     const named = bestMatch(t, TITLED);
     if (named) findings.push({ type: 'item', id: named.id });
+    // table de collections : 3 places (collection supplémentaire, spéciale, unique), reconnues à la couleur de la case
+    if (named && named.id === 'collection_table') {
+      const cells = CELL_X.map((x, i) => { const c = cellState(img, x, 278); return c.state === 'empty' ? null : c.state === 'filled' && c.tier === i + 1 ? `collection_${i + 1}` : '~'; });
+      findings.push({ type: 'furnUpg', owner: 'collection_table', cells });
+    }
     // rayonnage ouvert : ses cargaisons (3 par rangée)
     if (named && RACK_CAP[named.id]) {
       const cells = [];

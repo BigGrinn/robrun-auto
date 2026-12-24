@@ -1,9 +1,9 @@
 // Parcelle de terrain, plan de la maison, systèmes de sécurité et salle de culture,
 // présentés comme dans le jeu : des emplacements à cliquer, remplis avec l'icône de l'objet
 // sur la couleur de son niveau.
-import { BASE, NODES } from './data.js?v=20261224234337';
-import { CARGO } from './cargo.js?v=20261224234337';
-import { BASE_BY_ID, HOUSES, FENCES, ASSET_RATE, FULL_VALUE, CARGO_IDS } from './calc.js?v=20261224234337';
+import { BASE, NODES } from './data.js?v=20261224234626';
+import { CARGO } from './cargo.js?v=20261224234626';
+import { BASE_BY_ID, HOUSES, FENCES, ASSET_RATE, FULL_VALUE, CARGO_IDS } from './calc.js?v=20261224234626';
 
 const ROMAN = ['0', 'I', 'II', 'III', 'IV'];
 const money = (n) => (Math.round(n || 0)).toLocaleString('fr-FR').replace(/\u202f|\u00a0/g, ' ') + ' $';
@@ -105,11 +105,24 @@ const FUPG_BLOCK = 3, FUPG_BUREAU = 4, LCARGO_MAX = 40;
 const FUPG_TYPE = {
   locksmith: { fr: 'Outils de serrurerie', ids: ['locksmith'] }, cargo_saw: { fr: 'Scie à cargaison', ids: ['cargo_saw'] }, vise: { fr: 'Étau d\'établi', ids: ['vise'] },
   printer: { fr: 'Imprimante d\'étiquettes', ids: ['printer_1', 'printer_3'] }, toolbox: { fr: 'Caisse à outils', ids: ['toolbox_2', 'toolbox_3'] },
-  counter: { fr: 'Compteuse de billets', ids: ['counter_1', 'counter_2', 'counter_3'] }, collection: { fr: 'Collection', ids: ['collection_1', 'collection_2', 'collection_3'] },
+  counter: { fr: 'Compteuse de billets', ids: ['counter_1', 'counter_2', 'counter_3'] },
+  // table de collections : 3 places, une par collection (relevé en jeu)
+  col1: { fr: 'Collection supplémentaire', ids: ['collection_1'] }, col2: { fr: 'Collection spéciale', ids: ['collection_2'] }, col3: { fr: 'Collection unique', ids: ['collection_3'] },
 };
-const FUPG_FOR = { cargo_workbench: ['locksmith', 'cargo_saw', 'vise'], contraband_workbench: ['printer', 'toolbox'], collection_table: ['collection'], bureau: ['counter'] };
+const FUPG_FOR = { cargo_workbench: ['locksmith', 'cargo_saw', 'vise'], contraband_workbench: ['printer', 'toolbox'], collection_table: ['col1', 'col2', 'col3'], bureau: ['counter'] };
 const FUPG_ALL = new Set(Object.values(FUPG_TYPE).flatMap((t) => t.ids));
 // place une amélioration de meuble dans la première place libre qui l'accepte (false si aucune)
+// ancienne place unique de la table de collections : la collection va à la place de son niveau
+export function fixCollections(st) {
+  const arr = st.slots.fupg || [];
+  for (let b = 0; b < FUPG_BUREAU; b++) {
+    if (st.slots.furn[b] !== 'collection_table') continue;
+    const id = arr[b * FUPG_BLOCK], m = /^collection_(\d)$/.exec(id || '');
+    if (m && m[1] !== '1') { arr[b * FUPG_BLOCK] = null; while (arr.length <= b * FUPG_BLOCK + 2) arr.push(null); arr[b * FUPG_BLOCK + (+m[1] - 1)] = id; }
+  }
+}
+// bloc de places d'amélioration d'un meuble de la maison (−1 s'il n'est pas posé)
+export const furnUpgradeBlock = (st, id) => { const b = st.slots.furn.indexOf(id); return b < 0 ? -1 : b * FUPG_BLOCK; };
 export function placeFurnUpgrade(st, id) {
   if (!FUPG_ALL.has(id)) return false;
   const arr = st.slots.fupg || (st.slots.fupg = []);
