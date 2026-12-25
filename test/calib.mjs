@@ -14,7 +14,7 @@ await p.evaluate(() => localStorage.clear()); await p.reload();
 await p.evaluate((f) => __show('test/caps/' + f), seq[0]);
 await p.click('#share'); await p.waitForTimeout(800);
 console.log('au lancement :', await p.textContent('#calib'));
-await p.click('#previewBox summary');
+await p.evaluate(() => { const d = document.getElementById('previewBox'); d.parentElement.hidden = false; d.open = true; });
 for (const f of seq) {
   await p.evaluate((f) => __show('test/caps/' + f), f); await p.waitForTimeout(4000);
   console.log(f, '|', await p.textContent('#screen'), '|', await p.textContent('#calib'));
