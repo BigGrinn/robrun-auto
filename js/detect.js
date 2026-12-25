@@ -1,10 +1,10 @@
 // Reconnaît l'écran affiché dans le jeu et en extrait les informations utiles.
-import { ZONES, toPx, slotBox, slotTier, looksLikeTree, findNodes, fitTree, cellState, cellIcon, sheetIcons, iconDistance, setTransform, panelTransform, modelTransform, recordBoxes, takeBoxes, cellPixels, placedDistance, PLACE_SCALES } from './vision.js?v=20261224234646';
-import { read, parseNumber, norm } from './ocr.js?v=20261224234646';
-import { BASE, NODES } from './data.js?v=20261224234646';
-import { HOUSES, houseByTier, fenceByTier } from './calc.js?v=20261224234646';
-import { CARGO } from './cargo.js?v=20261224234646';
-import { RACK_CAP, CAR_SLOTS, HOUSE_SLOTS } from './houseview.js?v=20261224234646';
+import { ZONES, toPx, slotBox, slotTier, looksLikeTree, findNodes, fitTree, cellState, cellIcon, sheetIcons, iconDistance, setTransform, panelTransform, modelTransform, recordBoxes, takeBoxes, cellPixels, placedDistance, PLACE_SCALES } from './vision.js?v=20261225000901';
+import { read, parseNumber, norm } from './ocr.js?v=20261225000901';
+import { BASE, NODES } from './data.js?v=20261225000901';
+import { HOUSES, houseByTier, fenceByTier } from './calc.js?v=20261225000901';
+import { CARGO } from './cargo.js?v=20261225000901';
+import { RACK_CAP, CAR_SLOTS, HOUSE_SLOTS } from './houseview.js?v=20261225000901';
 
 // ---------- cases d'inventaire ----------
 const CELL_X = [371, 495, 619];
@@ -292,11 +292,15 @@ function panelTf(img, W, H) {
 async function analyzeAll(frame, img, W, H, findings) {
   if (looksLikeTree(img)) return analyzeTree(frame, img);
   // panneaux : position et taille de l'interface mesurées sur les titres (panneau de gauche et « SAC »)
-  setTransform(panelTf(img, W, H));
+  const tf = panelTf(img, W, H);
+  setTransform(tf);
   const r = await analyzePanel(frame, img, W, H, findings);
+  if (r) { setTransform(null); return r; }
+  // bureau de blanchiment (panneau plus étroit, mais le « SAC » est là) : même position d'interface
+  if (!panelSeen) setTransform(null);
+  const o = await analyzeOther(frame, img, W, H, findings);
   setTransform(null);
-  if (r) return r;
-  return analyzeOther(frame, img, W, H, findings);
+  return o;
 }
 
 async function analyzePanel(frame, img, W, H, findings) {
