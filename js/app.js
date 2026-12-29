@@ -1,10 +1,10 @@
-import { NODES, BASE, BRANCHES } from './data.js?v=20261225000901';
-import { compute, BASE_BY_ID, HOUSES, CARGO_IDS } from './calc.js?v=20261225000901';
+import { NODES, BASE, BRANCHES } from './data.js?v=20261229173436';
+import { compute, BASE_BY_ID, HOUSES, CARGO_IDS } from './calc.js?v=20261229173436';
 const HOUSE_OK = new Set(HOUSES.map((h) => h.id));
-import { analyze, resetCalibration, calibInfo } from './detect.js?v=20261225000901';
-import { initOcr } from './ocr.js?v=20261225000901';
-import { mountTree, updateTree } from './treeview.js?v=20261225000901';
-import { renderHouse, initPicker, openPicker, emptySlots, slotCat, placeDetected, icon, fixSlots, migrateGrow, toggleTable, toggleUpgrade, togglePanel, clearPanel, isUpgrade, fixCollections, furnUpgradeBlock, PER_STRUCT, OLD_PER_STRUCT, STRUCT_RACKS, placeFurnUpgrade, FENCE_SLOTS, renderVehicles, clearCar, MAX_CARS, CAR_BLOCK, setTune, tuneType, TUNE_MULTI, CAR_SLOTS, TUNE_TYPES, allRacks, RACK_SLOTS, RACK_CAP, securityTargets, STRUCT_MAX } from './houseview.js?v=20261225000901';
+import { analyze, resetCalibration, calibInfo } from './detect.js?v=20261229173436';
+import { initOcr } from './ocr.js?v=20261229173436';
+import { mountTree, updateTree } from './treeview.js?v=20261229173436';
+import { renderHouse, initPicker, openPicker, emptySlots, slotCat, placeDetected, icon, fixSlots, migrateGrow, toggleTable, toggleUpgrade, togglePanel, clearPanel, isUpgrade, fixCollections, furnUpgradeBlock, PER_STRUCT, OLD_PER_STRUCT, STRUCT_RACKS, placeFurnUpgrade, FENCE_SLOTS, renderVehicles, clearCar, MAX_CARS, CAR_BLOCK, setTune, tuneType, TUNE_MULTI, CAR_SLOTS, TUNE_TYPES, allRacks, RACK_SLOTS, RACK_CAP, securityTargets, STRUCT_MAX } from './houseview.js?v=20261229173436';
 
 const $ = (id) => document.getElementById(id);
 const KEY = 'rrauto:v1';
@@ -226,7 +226,7 @@ async function toggleShare() {
   $('share').textContent = 'Arrêter le partage';
   $('previewBox').hidden = false;
   // calibrage dès l'ouverture du partage, d'après la résolution reçue
-  resetCalibration(); lastThumb = null; lastResult = null; tableOpen = null; lastTableT = null; rackOpen = null; racksSeen.clear();
+  resetCalibration(); lastThumb = null; lastResult = null; tableOpen = null; lastTable = null; rackOpen = null; racksSeen.clear();
   showCalib(calibInfo(v.videoWidth, v.videoHeight));
   setStatus('Chargement de la lecture de texte…', true);
   await initOcr();
@@ -536,18 +536,20 @@ function pickRack(f) {
 // table de culture concernée : une « ouverture » de table dure tant que l'écran de la table reste affiché (les deux
 // onglets vont à la même table). Quand on la ferme puis qu'on ouvre une table, c'est la table suivante.
 const GROW_UPG = ['fan', 'water_pump', 'uv_lamp'];
-let tableOpen = null, tableMisses = 0, lastTableT = null;
+let tableOpen = null, tableMisses = 0, lastTable = null;
 function trackTable(findings) {
   if (findings.some((f) => f.type === 'growTable')) { tableMisses = 0; return; }
-  if (tableOpen && ++tableMisses >= 2) { lastTableT = tableOpen.t; tableOpen = null; }
+  if (tableOpen && ++tableMisses >= 4) { lastTable = { ...tableOpen, at: Date.now() }; tableOpen = null; }
 }
 function pickTable(f, count) {
-  if (tableOpen) return tableOpen.t < count ? tableOpen.t : -1;
+  const kind = f.bushes ? 'bushes' : 'upg';
+  if (tableOpen) { tableOpen.kinds.add(kind); return tableOpen.t < count ? tableOpen.t : -1; }
   let t;
-  if (lastTableT != null) t = lastTableT + 1;               // la table d'après
-  else t = 0;                                                 // 1re table ouverte depuis le début du partage
-  if (t >= count) { warn('Tables de culture : toutes les tables de ta salle sont déjà lues'); return -1; }
-  tableOpen = { t };
+  // l'autre onglet de la table qu'on vient de quitter (moins de 20 s) : même table, pas la suivante
+  if (lastTable && Date.now() - lastTable.at < 20000 && !lastTable.kinds.has(kind)) { tableOpen = { t: lastTable.t, kinds: new Set([...lastTable.kinds, kind]) }; return tableOpen.t; }
+  t = lastTable ? lastTable.t + 1 : 0;                       // la table d'après (1re table au début du partage)
+  if (t >= count) { warn('Tables de culture : toutes les tables de ta salle sont déjà lues (6 par salle)'); return -1; }
+  tableOpen = { t, kinds: new Set([kind]) };
   return t;
 }
 // voiture détectée : première place libre de la partie Véhicules (−1 si plein)
